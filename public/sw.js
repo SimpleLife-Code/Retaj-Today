@@ -1,6 +1,5 @@
-const CACHE_NAME = 'retaj-medical-v5';
+const CACHE_NAME = 'retaj-medical-v6';
 const STATIC_ICONS_TO_CACHE = [
-  './manifest.json',
   './logo.png',
   './favicon.ico',
   './favicon.png',
@@ -10,28 +9,44 @@ const STATIC_ICONS_TO_CACHE = [
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then((cache) => Promise.allSettled(STATIC_ICONS_TO_CACHE.map((url) => cache.add(url))))
-      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((cacheNames) =>
-        Promise.all(
-          cacheNames.map((name) => {
-            if (name !== CACHE_NAME) {
-              return caches.delete(name);
+    (async () => {
+      const cacheNames = await caches.keys();
+      const staleCaches = cacheNames.filter((name) => name !== CACHE_NAME);
+      const hadOldRetajCache = staleCaches.some((name) => name.startsWith('retaj-medical'));
+
+      await Promise.all(staleCaches.map((name) => caches.delete(name)));
+      await self.clients.claim();
+
+      // If upgrading from an older Retaj SW cache, force open tabs to reload from the network
+      // so even tabs running an older JS bundle immediately receive the latest live version.
+      if (hadOldRetajCache) {
+        const windowClients = await self.clients.matchAll({
+          type: 'window',
+          includeUncontrolled: false
+        });
+        await Promise.all(
+          windowClients.map(async (client) => {
+            try {
+              if ('navigate' in client && client.url) {
+                await client.navigate(client.url);
+              }
+            } catch {
+              // Ignore navigation errors on restricted/closed clients
             }
           })
-        )
-      )
-      .then(() => self.clients.claim())
+        );
+      }
+    })()
   );
 });
 
@@ -48,28 +63,21 @@ self.addEventListener('fetch', (event) => {
   // Never intercept cross-origin requests (Firebase, Google Auth, fonts, CDNs)
   if (url.origin !== self.location.origin) return;
 
-  // Never cache HTML navigations, JS/CSS bundles, or API/auth paths
-  // so every published update appears immediately on live & mobile apps.
-  const isNavigation =
-    event.request.mode === 'navigate' ||
-    url.pathname === '/' ||
-    url.pathname.endsWith('.html');
-  const isAppBundle =
-    url.pathname.includes('/assets/') ||
-    url.pathname.endsWith('.js') ||
-    url.pathname.endsWith('.css') ||
-    url.pathname.endsWith('/sw.js');
-  const isBackendOrAuth =
-    url.pathname.startsWith('/api') ||
-    url.pathname.startsWith('/__/') ||
-    url.pathname.includes('firestore') ||
-    url.pathname.includes('identitytoolkit');
+  // Always bypass cache for HTML navigations, JS/CSS bundles, manifest, sw.js, and API/auth paths
+  // so every live deployment appears immediately on desktop, mobile, and installed PWAs.
+  const isIconAsset =
+    url.pathname.endsWith('/logo.png') ||
+    url.pathname.endsWith('/favicon.ico') ||
+    url.pathname.endsWith('/favicon.png') ||
+    url.pathname.endsWith('/pwa-192x192.png') ||
+    url.pathname.endsWith('/pwa-512x512.png') ||
+    url.pathname.endsWith('/apple-touch-icon.png');
 
-  if (isNavigation || isAppBundle || isBackendOrAuth) {
+  if (!isIconAsset) {
     return;
   }
 
-  // Network-First with cache fallback only for static icons and manifest
+  // Network-First with cache fallback only for static app icons
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
