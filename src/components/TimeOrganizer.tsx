@@ -91,7 +91,7 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
     const message = encodeURIComponent(
       `السلام عليكم ورحمة الله وبركاته، مرحباً أستاذ/ة ${exam.patientName}،\nنود تذكيركم بموعد إعادة الكشف المجاني في *مركز رتاج الطبي (Retaj Today)* بدولة الإمارات يوم ${exam.followUpDate} في *${exam.clinicName}* لدى *${exam.doctorName}*.\nنتمنى لكم دوام الصحة والعافية.\nللتواصل والاستفسار: +971 4 123 4567`
     );
-    window.open(`https://wa.me/${intlPhone}?text=${message}`, '_blank');
+    window.open(`https://wa.me/${intlPhone}?text=${message}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -117,19 +117,21 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
             </div>
 
             {/* Quick Date Switcher & New Exam CTA */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-2 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-sky-300" />
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="bg-transparent text-white font-bold text-sm focus:outline-hidden cursor-pointer"
-                />
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
+              <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-2 flex items-center justify-between sm:justify-start gap-2">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <Calendar className="w-4 h-4 text-sky-300 shrink-0" />
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="bg-transparent text-white font-bold text-sm focus:outline-hidden cursor-pointer w-full sm:w-auto"
+                  />
+                </div>
                 {selectedDate !== realTodayStr && (
                   <button
                     onClick={() => setSelectedDate(realTodayStr)}
-                    className="px-2 py-0.5 rounded-lg bg-white/20 hover:bg-white/30 text-[11px] font-bold cursor-pointer"
+                    className="px-2 py-0.5 rounded-lg bg-white/20 hover:bg-white/30 text-[11px] font-bold cursor-pointer shrink-0"
                   >
                     اليوم
                   </button>
@@ -138,9 +140,9 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
 
               <button
                 onClick={onOpenNewExam}
-                className="px-5 py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-sm shadow-lg shadow-red-900/40 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                className="px-5 py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-sm shadow-lg shadow-red-900/40 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 shrink-0" />
                 <span>تسجيل كشف الآن</span>
               </button>
             </div>
@@ -167,11 +169,11 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
         </div>
 
         {/* Stats Cards Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs hover:border-sky-300 transition-all">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">كشوفات اليوم المسجلة</span>
-              <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs hover:border-sky-300 transition-all">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400">كشوفات اليوم المسجلة</span>
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold shrink-0">
                 <Users className="w-5 h-5" />
               </div>
             </div>
@@ -184,10 +186,10 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
             </p>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs hover:border-emerald-300 transition-all">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي دخل اليوم</span>
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+          <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs hover:border-emerald-300 transition-all">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي دخل اليوم</span>
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shrink-0">
                 <DollarSign className="w-5 h-5" />
               </div>
             </div>
@@ -204,14 +206,14 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
 
           <div
             onClick={onOpenReExamAlerts}
-            className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-red-200 dark:border-red-900/40 shadow-xs hover:shadow-md cursor-pointer hover:border-red-400 transition-all group"
+            className="bg-white dark:bg-slate-900 p-3.5 sm:p-5 rounded-2xl border border-red-200 dark:border-red-900/40 shadow-xs hover:shadow-md cursor-pointer hover:border-red-400 transition-all group"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-red-600 dark:text-red-400 flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-red-500"></span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] sm:text-xs font-bold text-red-600 dark:text-red-400 flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
                 إعادة كشف مستحقة اليوم
               </span>
-              <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center font-bold group-hover:scale-110 transition-transform">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center font-bold group-hover:scale-110 transition-transform shrink-0">
                 <AlertCircle className="w-5 h-5" />
               </div>
             </div>
@@ -227,11 +229,11 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
 
           <div
             onClick={onOpenReExamAlerts}
-            className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-amber-200 dark:border-amber-900/40 shadow-xs hover:shadow-md cursor-pointer hover:border-amber-400 transition-all group"
+            className="bg-white dark:bg-slate-900 p-3.5 sm:p-5 rounded-2xl border border-amber-200 dark:border-amber-900/40 shadow-xs hover:shadow-md cursor-pointer hover:border-amber-400 transition-all group"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-amber-700 dark:text-amber-400">إعادات كشف متأخرة</span>
-              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold group-hover:scale-110 transition-transform">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] sm:text-xs font-bold text-amber-700 dark:text-amber-400">إعادات كشف متأخرة</span>
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold group-hover:scale-110 transition-transform shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
             </div>
@@ -261,10 +263,10 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl text-xs font-bold">
+            <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl text-xs font-bold overflow-x-auto max-w-full scrollbar-none">
               <button
                 onClick={() => setFilterShift('all')}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   filterShift === 'all'
                     ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
@@ -274,7 +276,7 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
               </button>
               <button
                 onClick={() => setFilterShift('morning')}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   filterShift === 'morning'
                     ? 'bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
@@ -284,7 +286,7 @@ export const TimeOrganizer: React.FC<TimeOrganizerProps> = ({
               </button>
               <button
                 onClick={() => setFilterShift('evening')}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   filterShift === 'evening'
                     ? 'bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'

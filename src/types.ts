@@ -1,3 +1,11 @@
+export type ContactStatus =
+  | 'not_contacted'
+  | 'contacted'
+  | 'no_answer'
+  | 'callback'
+  | 'not_interested'
+  | 'converted';
+
 export interface Patient {
   id: string;
   fileNumber: string; // e.g. RMC-1001
@@ -10,6 +18,28 @@ export interface Patient {
   medicalHistory?: string;
   createdAt: string; // ISO date
   notes?: string;
+  sectionId?: string; // Custom client/patient section ID
+  customFields?: Record<string, string>; // Dynamic user-defined column values keyed by column ID
+  contactStatus?: ContactStatus; // Outreach/follow-up contact status
+  lastContactAt?: string; // ISO date/time of last contact status update
+}
+
+export interface PatientCustomColumn {
+  id: string;
+  label: string;
+  order: number;
+  createdAt: string;
+}
+
+export type SectionColor = 'sky' | 'emerald' | 'amber' | 'rose' | 'purple' | 'indigo' | 'teal' | 'slate';
+
+export interface PatientSection {
+  id: string;
+  name: string;
+  description?: string;
+  color: SectionColor;
+  order: number;
+  createdAt: string;
 }
 
 export interface Clinic {

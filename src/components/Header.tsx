@@ -63,8 +63,8 @@ export const Header: React.FC<HeaderProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Today's ISO date (YYYY-MM-DD)
-  const todayStr = currentTime.toISOString().split('T')[0];
+  // Today's local date (YYYY-MM-DD) to match UAE timezone around midnight
+  const todayStr = currentTime.toLocaleDateString('en-CA');
 
   // Count re-examinations due today or overdue
   const dueTodayCount = examinations.filter(
@@ -95,18 +95,18 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-xs transition-colors duration-200">
       {/* Top Status & Brand Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-2.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3">
           
           {/* Brand Logo & Name: Retaj Today | ريتاج اليوم */}
-          <div className="flex items-center gap-3.5">
-            <div className="relative p-1 bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 flex items-center justify-center shrink-0 w-12 h-12 overflow-hidden">
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="relative p-1 bg-white dark:bg-slate-800 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-700 flex items-center justify-center shrink-0 w-10 h-10 sm:w-12 sm:h-12 overflow-hidden">
               <BrandLogo className="w-full h-full object-contain" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white font-sans flex items-center gap-2">
-                  <span dir="ltr" className="inline-flex items-center gap-1.5 font-black text-xl sm:text-2xl">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h1 className="text-lg sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white font-sans flex items-center gap-1.5 sm:gap-2">
+                  <span dir="ltr" className="inline-flex items-center gap-1 font-black text-lg sm:text-2xl">
                     <span className="text-sky-600 dark:text-sky-400">Retaj</span>
                     <span className="text-red-600 dark:text-red-500">Today</span>
                   </span>
@@ -115,23 +115,23 @@ export const Header: React.FC<HeaderProps> = ({
                     ريتاج اليوم
                   </span>
                 </h1>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 rounded-md border border-emerald-200 dark:border-emerald-800">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 rounded-md border border-emerald-200 dark:border-emerald-800 shrink-0">
                   <span>🇦🇪 الإمارات</span>
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium flex items-center gap-2 mt-0.5">
-                <span>مركز رتاج الطبي • تنظيم مواعيد الكشوفات وإعادة الفحص</span>
-                <span className="text-slate-300 dark:text-slate-700">•</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  {isFirebaseConnected ? 'المزامنة السحابية متصلة ومفعلة' : 'جاري الاتصال السحابي'}
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                <span className="truncate">مركز رتاج الطبي • تنظيم مواعيد الكشوفات</span>
+                <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                  {isFirebaseConnected ? 'المزامنة السحابية متصلة' : 'جاري الاتصال السحابي'}
                 </span>
               </p>
             </div>
           </div>
 
           {/* Time & Employee Info & Actions */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 justify-between sm:justify-end">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 justify-between md:justify-end">
             
             {/* Live Clock & Date */}
             <div className="hidden lg:flex flex-col items-end px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300">
@@ -221,76 +221,76 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
           
           {/* Main Navigation Tabs */}
-          <nav className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+          <nav className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 scrollbar-none -mx-3 px-3 md:mx-0 md:px-0">
             <button
               onClick={() => setActiveTab('control-panel')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'control-panel'
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              <LayoutDashboard className="w-3.5 h-3.5" />
+              <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
               <span>لوحة التحكم</span>
             </button>
 
             <button
               onClick={() => setActiveTab('organizer')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'organizer'
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="w-3.5 h-3.5 shrink-0" />
               <span>منظم وقت اليوم</span>
             </button>
 
             <button
               onClick={() => setActiveTab('examinations')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'examinations'
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              <Calendar className="w-3.5 h-3.5" />
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
               <span>سجل الكشوفات ({examinations.length})</span>
             </button>
 
             <button
               onClick={() => setActiveTab('patients')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'patients'
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              <UserCheck className="w-3.5 h-3.5" />
+              <UserCheck className="w-3.5 h-3.5 shrink-0" />
               <span>ملفات العملاء والمرضى</span>
             </button>
 
             <button
               onClick={() => setActiveTab('clinics')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'clinics'
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              <Building2 className="w-3.5 h-3.5" />
+              <Building2 className="w-3.5 h-3.5 shrink-0" />
               <span>إدارة العيادات</span>
             </button>
 
             <button
               onClick={() => setActiveTab('holidays')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'holidays'
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>أعياد وخصومات الإمارات</span>
             </button>
           </nav>

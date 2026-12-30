@@ -8,9 +8,17 @@ import {
   Send, 
   Edit2, 
   Trash2, 
-  ShieldAlert 
+  ShieldAlert,
+  PhoneCall
 } from 'lucide-react';
-import { Patient, Examination } from '../types';
+import { Patient, Examination, PatientSection, PatientCustomColumn, ContactStatus } from '../types';
+import { getSectionTheme } from '../utils/sectionColors';
+import {
+  CONTACT_STATUS_OPTIONS,
+  getContactStatusMeta,
+  resolveContactStatus,
+  formatContactTimestamp
+} from '../utils/contactStatus';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 
 interface PatientFileModalProps {
@@ -18,6 +26,8 @@ interface PatientFileModalProps {
   onClose: () => void;
   patient: Patient | null;
   examinations: Examination[];
+  patientSections: PatientSection[];
+  customColumns?: PatientCustomColumn[];
   onOpenNewExamForPatient: (patientId: string) => void;
   onPrintExam: (exam: Examination) => void;
   onUpdatePatient: (updatedPatient: Patient) => void;
@@ -37,6 +47,8 @@ const PatientFileModalContent: React.FC<
   onClose,
   patient,
   examinations,
+  patientSections,
+  customColumns = [],
   onOpenNewExamForPatient,
   onPrintExam,
   onUpdatePatient,
@@ -53,6 +65,11 @@ const PatientFileModalContent: React.FC<
   const [address, setAddress] = useState(patient.address || '');
   const [medicalHistory, setMedicalHistory] = useState(patient.medicalHistory || '');
   const [notes, setNotes] = useState(patient.notes || '');
+  const [sectionId, setSectionId] = useState(patient.sectionId || '');
+  const [contactStatus, setContactStatus] = useState<ContactStatus>(
+    resolveContactStatus(patient.contactStatus)
+  );
+  const [customFields, setCustomFields] = useState<Record<string, string>>({ ...(patient.customFields || {}) });
 
   const [showDeletePatientConfirm, setShowDeletePatientConfirm] = useState(false);
   const [examToDelete, setExamToDelete] = useState<Examination | null>(null);
@@ -66,7 +83,18 @@ const PatientFileModalContent: React.FC<
     setAddress(patient.address || '');
     setMedicalHistory(patient.medicalHistory || '');
     setNotes(patient.notes || '');
+    setSectionId(patient.sectionId || '');
+    setContactStatus(resolveContactStatus(patient.contactStatus));
+    setCustomFields({ ...(patient.customFields || {}) });
   }, [patient]);
+
+  const sortedColumns = [...customColumns].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+  const sortedSections = [...patientSections].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const currentSection = patient.sectionId
+    ? sortedSections.find((s) => s.id === patient.sectionId)
+    : undefined;
+  const currentSectionTheme = getSectionTheme(currentSection?.color);
 
   const patientExams = examinations
     .filter((e) => e.patientId === patient.id)
@@ -78,6 +106,11 @@ const PatientFileModalContent: React.FC<
 
   const handleSaveEdit = () => {
     if (!fullName.trim()) return;
+    const cleanedCustomFields: Record<string, string> = {};
+    for (const [k, v] of Object.entries(customFields)) {
+      const trimmed = (v || '').trim();
+      if (trimmed) cleanedCustomFields[k] = trimmed;
+    }
     onUpdatePatient({
       ...patient,
       fullName: fullName.trim(),
@@ -87,7 +120,14 @@ const PatientFileModalContent: React.FC<
       nationalId: nationalId.trim(),
       address: address.trim(),
       medicalHistory: medicalHistory.trim(),
-      notes: notes.trim()
+      notes: notes.trim(),
+      sectionId: sectionId || '',
+      contactStatus,
+      lastContactAt:
+        resolveContactStatus(patient.contactStatus) === contactStatus
+          ? patient.lastContactAt
+          : new Date().toISOString(),
+      customFields: cleanedCustomFields
     });
     setIsEditing(false);
   };
@@ -100,7 +140,7 @@ const PatientFileModalContent: React.FC<
     } else if (!cleanPhone.startsWith('971')) {
       intlPhone = '971' + cleanPhone;
     }
-    window.open(`https://wa.me/${intlPhone}`, '_blank');
+    window.open(`https://wa.me/${intlPhone}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -128,6 +168,31 @@ const PatientFileModalContent: React.FC<
                   <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                     🇦🇪 الإمارات
                   </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] sm:text-xs font-bold ${
+                      currentSection
+                        ? currentSectionTheme.badge
+                        : 'bg-white/10 text-slate-200 border-white/20'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        currentSection ? currentSectionTheme.dot : 'bg-slate-300'
+                      }`}
+                    />
+                    <span>{currentSection ? currentSection.name : 'غير مصنف'}</span>
+                  </span>
+                  {(() => {
+                    const meta = getContactStatusMeta(patient.contactStatus);
+                    return (
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] sm:text-xs font-bold ${meta.badge}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dot}`} />
+                        <span>{meta.label}</span>
+                      </span>
+                    );
+                  })()}
                 </div>
                 <p
                   className="text-[11px] sm:text-xs text-sky-200 mt-1 flex flex-wrap items-center gap-2 sm:gap-3"
@@ -200,6 +265,46 @@ const PatientFileModalContent: React.FC<
             </div>
           </div>
 
+          {/* Quick 1-Tap Contact Status Bar */}
+          <div className="px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+            <div className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200">
+              <PhoneCall className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+              <span>حالة التواصل مع العميل:</span>
+              {patient.lastContactAt && (
+                <span className="text-[11px] font-medium text-slate-400">
+                  (آخر تحديث: {formatContactTimestamp(patient.lastContactAt)})
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CONTACT_STATUS_OPTIONS.map((opt) => {
+                const isActive = resolveContactStatus(patient.contactStatus) === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setContactStatus(opt.value);
+                      onUpdatePatient({
+                        ...patient,
+                        contactStatus: opt.value,
+                        lastContactAt: new Date().toISOString()
+                      });
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition-all cursor-pointer flex items-center gap-1 ${
+                      isActive
+                        ? opt.tabActive
+                        : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : opt.dot}`} />
+                    <span>{opt.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Edit Form or Medical History Notice & Examinations History */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 overscroll-contain">
             {isEditing ? (
@@ -264,6 +369,39 @@ const PatientFileModalContent: React.FC<
                       className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg"
                     />
                   </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
+                      قسم / تصنيف العميل:
+                    </label>
+                    <select
+                      value={sectionId}
+                      onChange={(e) => setSectionId(e.target.value)}
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg font-semibold"
+                    >
+                      <option value="">بدون قسم (غير مصنف)</option>
+                      {sortedSections.map((sec) => (
+                        <option key={sec.id} value={sec.id}>
+                          {sec.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
+                      حالة التواصل:
+                    </label>
+                    <select
+                      value={contactStatus}
+                      onChange={(e) => setContactStatus(e.target.value as ContactStatus)}
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg font-semibold"
+                    >
+                      {CONTACT_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div className="sm:col-span-3">
                     <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1">
                       التاريخ المرضي والحساسيات:
@@ -285,6 +423,24 @@ const PatientFileModalContent: React.FC<
                       className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg"
                     />
                   </div>
+                  {sortedColumns.map((col) => (
+                    <div key={col.id}>
+                      <label className="block text-indigo-700 dark:text-indigo-300 font-bold mb-1">
+                        {col.label}:
+                      </label>
+                      <input
+                        type="text"
+                        value={customFields[col.id] || ''}
+                        onChange={(e) =>
+                          setCustomFields((prev) => ({
+                            ...prev,
+                            [col.id]: e.target.value
+                          }))
+                        }
+                        className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-slate-800 dark:text-slate-100 rounded-lg"
+                      />
+                    </div>
+                  ))}
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
                   <button
@@ -318,6 +474,20 @@ const PatientFileModalContent: React.FC<
                   <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 text-xs text-slate-700 dark:text-slate-300">
                     <strong className="font-bold">ملاحظات الملف: </strong>
                     {patient.notes}
+                  </div>
+                )}
+                {sortedColumns.some((c) => patient.customFields?.[c.id]?.trim()) && (
+                  <div className="bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-2xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {sortedColumns.map((col) => {
+                      const val = patient.customFields?.[col.id]?.trim();
+                      if (!val) return null;
+                      return (
+                        <div key={col.id} className="flex items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/60 px-3 py-2 rounded-xl border border-indigo-100 dark:border-indigo-900">
+                          <span className="font-bold text-indigo-700 dark:text-indigo-300">{col.label}:</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">{val}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </>
@@ -480,7 +650,7 @@ const PatientFileModalContent: React.FC<
           </div>
 
           {/* Footer */}
-          <div className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center shrink-0">
+          <div className="p-3.5 sm:p-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 shrink-0">
             <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
               تاريخ فتح الملف: {patient.createdAt} • Retaj Today
             </p>

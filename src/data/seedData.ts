@@ -1,4 +1,4 @@
-import { Patient, Clinic, Examination, HolidayDiscount } from '../types';
+import { Patient, Clinic, Examination, HolidayDiscount, PatientSection } from '../types';
 
 export const INITIAL_CLINICS: Clinic[] = [
   {
@@ -215,3 +215,30 @@ export const INITIAL_HOLIDAYS_DISCOUNTS: HolidayDiscount[] = [
 export const INITIAL_PATIENTS: Patient[] = [];
 
 export const INITIAL_EXAMINATIONS: Examination[] = [];
+
+export const INITIAL_PATIENT_SECTIONS: PatientSection[] = [
+  {
+    id: 'sec-actual',
+    name: 'العملاء الفعليون',
+    description: 'المرضى والعملاء الذين قاموا بزيارات أو كشوفات فعلية بالمركز',
+    color: 'emerald',
+    order: 1,
+    createdAt: '2026-01-01'
+  },
+  {
+    id: 'sec-potential',
+    name: 'العملاء المحتملون',
+    description: 'العملاء الجدد والاستفسارات المرتقبة قيد المتابعة والتواصل',
+    color: 'sky',
+    order: 2,
+    createdAt: '2026-01-01'
+  },
+  {
+    id: 'sec-vip',
+    name: 'عملاء VIP',
+    description: 'كبار الشخصيات والعملاء المميزون بأولوية المتابعة والعناية الخاصة',
+    color: 'amber',
+    order: 3,
+    createdAt: '2026-01-01'
+  }
+];

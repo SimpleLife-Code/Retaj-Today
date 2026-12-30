@@ -3,18 +3,40 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isAllowedUser() {
-      return request.auth != null && (
-        request.auth.token.email == 'retajmarketing892@gmail.com' ||
-        request.auth.token.email == 'waadelsayed267@gmail.com' ||
-        request.auth.token.email == 'mohammedheshamsedik@gmail.com' ||
-        request.auth.token.email == 'mohammedhesham872@gmail.com' ||
-        request.auth.token.email == 'mr.mohamed.hesham93@gmail.com' ||
-        request.auth.token.email.lower() == 'retajmarketing892@gmail.com' ||
-        request.auth.token.email.lower() == 'waadelsayed267@gmail.com' ||
-        request.auth.token.email.lower() == 'mohammedheshamsedik@gmail.com' ||
-        request.auth.token.email.lower() == 'mohammedhesham872@gmail.com' ||
-        request.auth.token.email.lower() == 'mr.mohamed.hesham93@gmail.com'
-      );
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in [
+          'retajmarketing892@gmail.com',
+          'waadelsayed267@gmail.com',
+          'mohammedheshamsedik@gmail.com',
+          'mohammedhesham872@gmail.com',
+          'mr.mohamed.hesham93@gmail.com'
+        ];
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPatientSection(data) {
+      return data.keys().hasAll(['id', 'name', 'color'])
+        && data.keys().hasOnly(['id', 'name', 'description', 'color', 'order', 'createdAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.color is string && data.color in ['sky', 'emerald', 'amber', 'rose', 'purple', 'indigo', 'teal', 'slate']
+        && (!('description' in data) || (data.description is string && data.description.size() <= 250))
+        && (!('order' in data) || data.order is number)
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40));
+    }
+
+    function isValidPatientColumn(data) {
+      return data.keys().hasAll(['id', 'label'])
+        && data.keys().hasOnly(['id', 'label', 'order', 'createdAt'])
+        && isValidId(data.id)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && (!('order' in data) || data.order is number)
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40));
     }
 
     match /patients/{patientId} {
@@ -31,6 +53,36 @@ service cloud.firestore {
 
     match /holidays/{holidayId} {
       allow read, write: if isAllowedUser();
+    }
+
+    match /patientSections/{sectionId} {
+      allow list: if isAllowedUser();
+      allow get: if isAllowedUser() && isValidId(sectionId);
+      allow create: if isAllowedUser()
+        && isValidId(sectionId)
+        && isValidPatientSection(request.resource.data)
+        && request.resource.data.id == sectionId;
+      allow update: if isAllowedUser()
+        && isValidId(sectionId)
+        && isValidPatientSection(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'color', 'order', 'createdAt']);
+      allow delete: if isAllowedUser() && isValidId(sectionId);
+    }
+
+    match /patientColumns/{columnId} {
+      allow list: if isAllowedUser();
+      allow get: if isAllowedUser() && isValidId(columnId);
+      allow create: if isAllowedUser()
+        && isValidId(columnId)
+        && isValidPatientColumn(request.resource.data)
+        && request.resource.data.id == columnId;
+      allow update: if isAllowedUser()
+        && isValidId(columnId)
+        && isValidPatientColumn(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label', 'order', 'createdAt']);
+      allow delete: if isAllowedUser() && isValidId(columnId);
     }
 
     match /{document=**} {

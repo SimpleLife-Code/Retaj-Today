@@ -83,7 +83,7 @@ export const ExaminationsTable: React.FC<ExaminationsTableProps> = ({
     const text = encodeURIComponent(
       `مرحباً أستاذ/ة ${exam.patientName}،\nنود تذكيركم بموعد إعادة الكشف المجاني في *مركز رتاج الطبي (Retaj Today)* بدولة الإمارات يوم ${exam.followUpDate} في عيادة *${exam.clinicName}* (د. ${exam.doctorName}).\nتمنياتنا لكم بالصحة والعافية.\nللحجز والاستفسار: +971 4 123 4567`
     );
-    window.open(`https://wa.me/${intlPhone}?text=${text}`, '_blank');
+    window.open(`https://wa.me/${intlPhone}?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -111,13 +111,13 @@ export const ExaminationsTable: React.FC<ExaminationsTableProps> = ({
         </div>
 
         {/* Filters Row */}
-        <div className="px-4 sm:px-5 flex flex-wrap items-center gap-3 text-xs">
+        <div className="px-4 sm:px-5 grid grid-cols-1 sm:flex sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 dark:text-slate-400 font-bold">العيادة:</span>
+            <span className="text-slate-500 dark:text-slate-400 font-bold shrink-0">العيادة:</span>
             <select
               value={selectedClinic}
               onChange={(e) => setSelectedClinic(e.target.value)}
-              className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-medium focus:outline-hidden"
+              className="flex-1 sm:flex-none px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-medium focus:outline-hidden min-w-0"
             >
               <option value="all">جميع العيادات</option>
               {clinics.map((c) => (
@@ -129,11 +129,11 @@ export const ExaminationsTable: React.FC<ExaminationsTableProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 dark:text-slate-400 font-bold">حالة الإعادة:</span>
+            <span className="text-slate-500 dark:text-slate-400 font-bold shrink-0">حالة الإعادة:</span>
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-medium focus:outline-hidden"
+              className="flex-1 sm:flex-none px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-medium focus:outline-hidden min-w-0"
             >
               <option value="all">جميع الحالات</option>
               <option value="today">مستحقة اليوم</option>
@@ -144,17 +144,17 @@ export const ExaminationsTable: React.FC<ExaminationsTableProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 dark:text-slate-400 font-bold">تاريخ الكشف:</span>
+            <span className="text-slate-500 dark:text-slate-400 font-bold shrink-0">تاريخ الكشف:</span>
             <input
               type="date"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
-              className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-medium focus:outline-hidden"
+              className="flex-1 sm:flex-none px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-medium focus:outline-hidden min-w-0"
             />
             {dateFilter && (
               <button
                 onClick={() => setDateFilter('')}
-                className="text-slate-400 hover:text-slate-600 font-bold cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 font-bold cursor-pointer shrink-0"
               >
                 ✕
               </button>

@@ -109,7 +109,7 @@ export const ReExamAlertsModal: React.FC<ReExamAlertsModalProps> = ({
     const text = encodeURIComponent(
       `السلام عليكم ورحمة الله وبركاته، مرحباً أستاذ/ة ${exam.patientName}.\nنود تذكيركم من *مركز رتاج الطبي (Retaj Today)* بدولة الإمارات بموعد إعادة الكشف المجاني في *${exam.clinicName}* (د. ${exam.doctorName})، والمحدد يوم ${exam.followUpDate}.\nيرجى الحضور في الموعد للاستفادة من فترة إعادة الكشف المجانية ومتابعة الحالة مع الطبيب.\nللتواصل والاستفسار: +971 4 123 4567`
     );
-    window.open(`https://wa.me/${intlPhone}?text=${text}`, '_blank');
+    window.open(`https://wa.me/${intlPhone}?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   const startRescheduling = (exam: Examination) => {
@@ -468,7 +468,7 @@ export const ReExamAlertsModal: React.FC<ReExamAlertsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center shrink-0">
+        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 shrink-0">
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Retaj Today • نظام تتبع إعادة الكشف المجانية وضمان حقوق المريض
           </p>

@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { User, Check, AlertCircle } from 'lucide-react';
-import { Patient } from '../types';
+import { Patient, PatientSection, PatientCustomColumn, ContactStatus } from '../types';
+import { CONTACT_STATUS_OPTIONS, resolveContactStatus } from '../utils/contactStatus';
 
 interface PatientFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   patientToEdit?: Patient | null;
   patientsCount: number;
+  patientSections?: PatientSection[];
+  customColumns?: PatientCustomColumn[];
+  defaultSectionId?: string;
   onSavePatient: (patient: Patient, isEdit: boolean) => Promise<void> | void;
 }
 
@@ -15,6 +19,9 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
   onClose,
   patientToEdit,
   patientsCount,
+  patientSections = [],
+  customColumns = [],
+  defaultSectionId,
   onSavePatient
 }) => {
   const [fullName, setFullName] = useState('');
@@ -26,6 +33,9 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
   const [address, setAddress] = useState('');
   const [medicalHistory, setMedicalHistory] = useState('');
   const [notes, setNotes] = useState('');
+  const [sectionId, setSectionId] = useState('');
+  const [contactStatus, setContactStatus] = useState<ContactStatus>('not_contacted');
+  const [customFields, setCustomFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -44,6 +54,9 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
       setAddress(patientToEdit.address || '');
       setMedicalHistory(patientToEdit.medicalHistory || '');
       setNotes(patientToEdit.notes || '');
+      setSectionId(patientToEdit.sectionId || '');
+      setContactStatus(resolveContactStatus(patientToEdit.contactStatus));
+      setCustomFields({ ...(patientToEdit.customFields || {}) });
     } else {
       setFullName('');
       setPhone('');
@@ -54,8 +67,11 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
       setAddress('دولة الإمارات');
       setMedicalHistory('');
       setNotes('');
+      setSectionId(defaultSectionId || '');
+      setContactStatus('not_contacted');
+      setCustomFields({});
     }
-  }, [isOpen, patientToEdit, patientsCount]);
+  }, [isOpen, patientToEdit, patientsCount, defaultSectionId]);
 
   if (!isOpen) return null;
 
@@ -74,6 +90,12 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
       return;
     }
 
+    const cleanedCustomFields: Record<string, string> = {};
+    for (const [k, v] of Object.entries(customFields)) {
+      const trimmed = (v || '').trim();
+      if (trimmed) cleanedCustomFields[k] = trimmed;
+    }
+
     const todayStr = new Date().toLocaleDateString('en-CA');
     const patientData: Patient = {
       id: patientToEdit ? patientToEdit.id : `pat-${Date.now()}`,
@@ -86,7 +108,17 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
       address: address.trim() || 'دولة الإمارات',
       medicalHistory: medicalHistory.trim(),
       notes: notes.trim(),
-      createdAt: patientToEdit ? patientToEdit.createdAt : todayStr
+      sectionId: sectionId || '',
+      contactStatus,
+      ...(patientToEdit && resolveContactStatus(patientToEdit.contactStatus) === contactStatus
+        ? patientToEdit.lastContactAt
+          ? { lastContactAt: patientToEdit.lastContactAt }
+          : {}
+        : contactStatus !== 'not_contacted'
+          ? { lastContactAt: new Date().toISOString() }
+          : {}),
+      createdAt: patientToEdit ? patientToEdit.createdAt : todayStr,
+      ...(Object.keys(cleanedCustomFields).length > 0 ? { customFields: cleanedCustomFields } : {})
     };
 
     setIsSaving(true);
@@ -236,6 +268,43 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
                 />
               </div>
 
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  قسم / تصنيف العميل:
+                </label>
+                <select
+                  value={sectionId}
+                  onChange={(e) => setSectionId(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-semibold focus:border-sky-500 text-slate-800 dark:text-slate-100 focus:outline-hidden"
+                >
+                  <option value="">بدون قسم (غير مصنف)</option>
+                  {[...patientSections]
+                    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+                    .map((sec) => (
+                      <option key={sec.id} value={sec.id}>
+                        {sec.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  حالة التواصل:
+                </label>
+                <select
+                  value={contactStatus}
+                  onChange={(e) => setContactStatus(e.target.value as ContactStatus)}
+                  className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-semibold focus:border-sky-500 text-slate-800 dark:text-slate-100 focus:outline-hidden"
+                >
+                  {CONTACT_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="sm:col-span-2">
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   التاريخ المرضي والحساسيات العلاجية:
@@ -261,11 +330,32 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
                   className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:border-sky-500 text-slate-800 dark:text-slate-100 focus:outline-hidden"
                 />
               </div>
+
+              {[...customColumns]
+                .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+                .map((col) => (
+                  <div key={col.id}>
+                    <label className="block font-bold text-indigo-700 dark:text-indigo-300 mb-1">
+                      {col.label}:
+                    </label>
+                    <input
+                      type="text"
+                      value={customFields[col.id] || ''}
+                      onChange={(e) =>
+                        setCustomFields((prev) => ({
+                          ...prev,
+                          [col.id]: e.target.value
+                        }))
+                      }
+                      className="w-full px-3 py-2.5 bg-indigo-50/40 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-xl text-sm focus:border-indigo-500 text-slate-800 dark:text-slate-100 focus:outline-hidden"
+                    />
+                  </div>
+                ))}
             </div>
           </div>
 
           {/* Sticky Footer */}
-          <div className="p-3 sm:p-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-2 shrink-0">
+          <div className="p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={onClose}

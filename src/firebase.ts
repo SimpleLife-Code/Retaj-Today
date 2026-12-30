@@ -17,10 +17,12 @@ import {
   doc, 
   setDoc, 
   deleteDoc, 
-  getDocFromServer 
+  getDocFromServer,
+  getDocs,
+  writeBatch
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-import { Patient, Clinic, Examination, HolidayDiscount } from './types';
+import { Patient, Clinic, Examination, HolidayDiscount, PatientSection, PatientCustomColumn } from './types';
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
@@ -148,6 +150,8 @@ export const patientsCol = collection(db, 'patients');
 export const examsCol = collection(db, 'examinations');
 export const clinicsCol = collection(db, 'clinics');
 export const holidaysCol = collection(db, 'holidays');
+export const patientSectionsCol = collection(db, 'patientSections');
+export const patientColumnsCol = collection(db, 'patientColumns');
 
 // Real-time synchronization service
 export const firestoreService = {
@@ -223,6 +227,76 @@ export const firestoreService = {
       await deleteDoc(doc(db, 'holidays', holidayId));
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, `holidays/${holidayId}`);
+      throw e;
+    }
+  },
+
+  // Patient Sections (Custom categories like Actual, Potential, VIP, etc.)
+  async savePatientSection(section: PatientSection) {
+    try {
+      await setDoc(doc(db, 'patientSections', section.id), section, { merge: true });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `patientSections/${section.id}`);
+      throw e;
+    }
+  },
+
+  async deletePatientSection(sectionId: string) {
+    try {
+      await deleteDoc(doc(db, 'patientSections', sectionId));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `patientSections/${sectionId}`);
+      throw e;
+    }
+  },
+
+  // Patient Custom Columns (User-defined dynamic fields)
+  async savePatientColumn(column: PatientCustomColumn) {
+    try {
+      const payload: PatientCustomColumn = {
+        id: column.id,
+        label: column.label.trim().slice(0, 80),
+        order: Number.isFinite(column.order) ? column.order : 0,
+        createdAt: (column.createdAt || new Date().toISOString().split('T')[0]).slice(0, 40)
+      };
+      await setDoc(doc(db, 'patientColumns', column.id), payload, { merge: true });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `patientColumns/${column.id}`);
+      throw e;
+    }
+  },
+
+  async deletePatientColumn(columnId: string) {
+    try {
+      await deleteDoc(doc(db, 'patientColumns', columnId));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `patientColumns/${columnId}`);
+      throw e;
+    }
+  },
+
+  // Bulk delete all documents in a collection (used for clean handover wipe)
+  async clearCollection(
+    collectionName: 'patients' | 'examinations' | 'patientColumns' | 'patientSections'
+  ): Promise<number> {
+    try {
+      const colRef = collection(db, collectionName);
+      const snapshot = await getDocs(colRef);
+      if (snapshot.empty) return 0;
+
+      const BATCH_LIMIT = 400;
+      const docs = snapshot.docs;
+      for (let i = 0; i < docs.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        const chunk = docs.slice(i, i + BATCH_LIMIT);
+        for (const d of chunk) {
+          batch.delete(d.ref);
+        }
+        await batch.commit();
+      }
+      return docs.length;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, collectionName);
       throw e;
     }
   }

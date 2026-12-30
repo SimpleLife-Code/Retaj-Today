@@ -15,7 +15,8 @@ import {
   Examination, 
   ExaminationType, 
   PaymentStatus, 
-  FollowUpStatus 
+  FollowUpStatus,
+  PatientSection
 } from '../types';
 
 interface NewExaminationModalProps {
@@ -24,6 +25,7 @@ interface NewExaminationModalProps {
   patients: Patient[];
   clinics: Clinic[];
   holidays: HolidayDiscount[];
+  patientSections?: PatientSection[];
   onSaveExam: (
     exam: Examination,
     isNewPatient: boolean,
@@ -46,6 +48,7 @@ const NewExaminationModalContent: React.FC<NewExaminationModalProps> = ({
   patients,
   clinics,
   holidays,
+  patientSections = [],
   onSaveExam,
   onUpdateExam,
   onOpenNewClinic,
@@ -72,6 +75,9 @@ const NewExaminationModalContent: React.FC<NewExaminationModalProps> = ({
   const [newPatientNationalId, setNewPatientNationalId] = useState<string>('');
   const [newPatientAddress, setNewPatientAddress] = useState<string>('');
   const [newPatientMedicalHistory, setNewPatientMedicalHistory] = useState<string>('');
+  const [newPatientSectionId, setNewPatientSectionId] = useState<string>(() =>
+    patientSections.some((s) => s.id === 'sec-actual') ? 'sec-actual' : ''
+  );
 
   // Clinic fields
   const [selectedClinicId, setSelectedClinicId] = useState<string>(
@@ -274,6 +280,7 @@ const NewExaminationModalContent: React.FC<NewExaminationModalProps> = ({
           nationalId: newPatientNationalId,
           address: newPatientAddress || 'دولة الإمارات',
           medicalHistory: newPatientMedicalHistory,
+          sectionId: newPatientSectionId,
           createdAt: examDate
         }
       : undefined;
@@ -474,6 +481,26 @@ const NewExaminationModalContent: React.FC<NewExaminationModalProps> = ({
                     onChange={(e) => setNewPatientAddress(e.target.value)}
                     className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:border-sky-500 text-slate-800 dark:text-slate-100 focus:outline-hidden"
                   />
+                </div>
+
+                <div className="sm:col-span-3">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    قسم / تصنيف العميل:
+                  </label>
+                  <select
+                    value={newPatientSectionId}
+                    onChange={(e) => setNewPatientSectionId(e.target.value)}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-semibold focus:border-sky-500 text-slate-800 dark:text-slate-100 focus:outline-hidden"
+                  >
+                    <option value="">بدون قسم (غير مصنف)</option>
+                    {[...patientSections]
+                      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+                      .map((sec) => (
+                        <option key={sec.id} value={sec.id}>
+                          {sec.name}
+                        </option>
+                      ))}
+                  </select>
                 </div>
 
                 <div className="sm:col-span-3">
@@ -812,7 +839,7 @@ const NewExaminationModalContent: React.FC<NewExaminationModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-3 sm:p-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0">
+        <div className="p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}

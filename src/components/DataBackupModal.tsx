@@ -1,18 +1,18 @@
 import React, { useRef, useState } from 'react';
 import { 
-  X, 
   Database, 
   Download, 
   Upload, 
   FileSpreadsheet, 
-  RefreshCw, 
+  Trash2, 
   CheckCircle2, 
   AlertTriangle,
   HardDrive,
   Cloud,
-  CloudLightning
+  CloudLightning,
+  Loader2
 } from 'lucide-react';
-import { Patient, Clinic, Examination, HolidayDiscount } from '../types';
+import { Patient, Clinic, Examination, HolidayDiscount, PatientSection } from '../types';
 
 interface DataBackupModalProps {
   isOpen: boolean;
@@ -21,15 +21,26 @@ interface DataBackupModalProps {
   clinics: Clinic[];
   examinations: Examination[];
   holidays: HolidayDiscount[];
+  patientSections?: PatientSection[];
   onRestoreData: (data: {
     patients: Patient[];
     clinics: Clinic[];
     examinations: Examination[];
     holidays: HolidayDiscount[];
+    patientSections?: PatientSection[];
   }) => void;
-  onResetToDefaults: () => void;
+  onWipeClientsAndExams: (options: {
+    clearCustomColumns: boolean;
+    clearSections: boolean;
+  }) => Promise<{
+    patientsDeleted: number;
+    examinationsDeleted: number;
+    columnsDeleted: number;
+    sectionsDeleted: number;
+  }>;
   onSyncAllToFirebase: () => Promise<void>;
   isFirebaseConnected: boolean;
+  customColumnsCount?: number;
 }
 
 export const DataBackupModal: React.FC<DataBackupModalProps> = ({
@@ -39,16 +50,21 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
   clinics,
   examinations,
   holidays,
+  patientSections = [],
   onRestoreData,
-  onResetToDefaults,
+  onWipeClientsAndExams,
   onSyncAllToFirebase,
-  isFirebaseConnected
+  isFirebaseConnected,
+  customColumnsCount = 0
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [isWiping, setIsWiping] = useState(false);
+  const [clearCustomColumns, setClearCustomColumns] = useState(false);
+  const [clearSections, setClearSections] = useState(false);
 
   // Export JSON (Records technique)
   const handleExportJSON = () => {
@@ -62,7 +78,8 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
         patients,
         clinics,
         examinations,
-        holidays
+        holidays,
+        patientSections
       }
     };
 
@@ -107,6 +124,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
       }
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
   // Export CSV for Excel
@@ -128,24 +146,30 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
       'حالة إعادة الكشف'
     ];
 
+    const csvEscape = (value: unknown): string => {
+      const str = String(value ?? '');
+      const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
+
     const rows = examinations.map((e) => [
-      `"${e.receiptNumber}"`,
-      `"${e.patientName}"`,
-      `"${e.patientPhone}"`,
-      `"${e.clinicName}"`,
-      `"${e.doctorName}"`,
-      `"${e.date}"`,
-      `"${e.time}"`,
-      `"${e.examType}"`,
+      csvEscape(e.receiptNumber),
+      csvEscape(e.patientName),
+      csvEscape(e.patientPhone),
+      csvEscape(e.clinicName),
+      csvEscape(e.doctorName),
+      csvEscape(e.date),
+      csvEscape(e.time),
+      csvEscape(e.examType),
       e.baseFee,
       e.discountValue,
       e.paidAmount,
-      `"${e.paymentMethod}"`,
-      `"${e.followUpDate}"`,
-      `"${e.followUpStatus}"`
+      csvEscape(e.paymentMethod),
+      csvEscape(e.followUpDate),
+      csvEscape(e.followUpStatus)
     ]);
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csvContent = '\uFEFF' + [headers.map(csvEscape).join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -154,6 +178,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
     document.body.appendChild(link);
     link.click();
     link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     setSuccessMsg('تم تصدير سجل الكشوفات بالدرهم الإماراتي بنجاح بصيغة Excel CSV!');
     setTimeout(() => setSuccessMsg(null), 3000);
@@ -265,10 +290,14 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 pt-2 text-center text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 text-center text-xs">
               <div className="bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 block">المرضى</span>
                 <strong className="text-sm font-black text-slate-800 dark:text-white">{patients.length}</strong>
+              </div>
+              <div className="bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block">الأقسام</span>
+                <strong className="text-sm font-black text-slate-800 dark:text-white">{patientSections.length}</strong>
               </div>
               <div className="bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 block">الكشوفات</span>
@@ -278,7 +307,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 block">العيادات</span>
                 <strong className="text-sm font-black text-slate-800 dark:text-white">{clinics.length}</strong>
               </div>
-              <div className="bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+              <div className="bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 col-span-2 sm:col-span-1">
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 block">أعياد الإمارات</span>
                 <strong className="text-sm font-black text-slate-800 dark:text-white">{holidays.length}</strong>
               </div>
@@ -363,37 +392,105 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
 
           </div>
 
-          {/* Reset To Sample Data */}
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-slate-500 dark:text-slate-400 font-medium">تصفير السجلات وإعادة الضبط:</span>
+          {/* Cloud + Local Handover Wipe */}
+          <div className="p-4 rounded-2xl border border-red-200 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/20 space-y-3 text-xs">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="space-y-1">
+                <h5 className="font-black text-red-700 dark:text-red-400 flex items-center gap-1.5">
+                  <Trash2 className="w-4 h-4 shrink-0" />
+                  <span>تصفير بيانات العملاء والمرضى والكشوفات (تسليم التطبيق)</span>
+                </h5>
+                <p className="text-[11px] text-red-700/80 dark:text-red-300/80 leading-relaxed">
+                  يحذف جميع ملفات المرضى/العملاء ({patients.length}) وجميع الكشوفات ({examinations.length}) نهائياً من قاعدة البيانات السحابية (Firebase) ومن هذا الجهاز، مع الإبقاء على العيادات ({clinics.length}) والعروض ({holidays.length}) جاهزة للاستخدام.
+                </p>
+              </div>
+              {patients.length === 0 && examinations.length === 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold shrink-0">
+                  جاهز للتسليم (0 سجل)
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-700 dark:text-slate-300">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={clearCustomColumns}
+                  onChange={(e) => setClearCustomColumns(e.target.checked)}
+                  className="rounded border-red-300 text-red-600 focus:ring-red-500"
+                />
+                <span>حذف الأعمدة المخصصة أيضاً ({customColumnsCount})</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={clearSections}
+                  onChange={(e) => setClearSections(e.target.checked)}
+                  className="rounded border-red-300 text-red-600 focus:ring-red-500"
+                />
+                <span>حذف أقسام العملاء أيضاً ({patientSections.length})</span>
+              </label>
+            </div>
+
             {!confirmReset ? (
-              <button
-                onClick={() => setConfirmReset(true)}
-                className="px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-lg font-bold flex items-center gap-1 transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>تصفير البيانات</span>
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  يُنصح بتصدير نسخة JSON قبل التصفير النهائي.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>تصفير السحابة والجهاز</span>
+                </button>
+              </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <span className="text-red-600 dark:text-red-400 font-bold">تأكيد التصفير؟</span>
-                <button
-                  onClick={() => {
-                    onResetToDefaults();
-                    setConfirmReset(false);
-                    setSuccessMsg('تم تصفير البيانات بنجاح.');
-                    setTimeout(() => setSuccessMsg(null), 3000);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold cursor-pointer"
-                >
-                  نعم
-                </button>
-                <button
-                  onClick={() => setConfirmReset(false)}
-                  className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold cursor-pointer"
-                >
-                  إلغاء
-                </button>
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-red-300 dark:border-red-800 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-red-700 dark:text-red-400 font-extrabold text-[11px]">
+                  تحذير نهائي: سيتم حذف السجلات نهائياً من Firebase ولا يمكن التراجع!
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isWiping}
+                    onClick={async () => {
+                      setIsWiping(true);
+                      setErrorMsg(null);
+                      try {
+                        const result = await onWipeClientsAndExams({
+                          clearCustomColumns,
+                          clearSections
+                        });
+                        setConfirmReset(false);
+                        setClearCustomColumns(false);
+                        setClearSections(false);
+                        setSuccessMsg(
+                          `تم التصفير النهائي بنجاح: ${result.patientsDeleted} عميل/مريض، ${result.examinationsDeleted} كشف${result.columnsDeleted > 0 ? `، ${result.columnsDeleted} عمود مخصص` : ''}${result.sectionsDeleted > 0 ? `، ${result.sectionsDeleted} قسم` : ''}.`
+                        );
+                        setTimeout(() => setSuccessMsg(null), 6000);
+                      } catch {
+                        setErrorMsg('تعذر حذف بعض السجلات من Firebase. تحقق من الاتصال وصلاحيات الحساب ثم حاول مجدداً.');
+                        setTimeout(() => setErrorMsg(null), 5000);
+                      } finally {
+                        setIsWiping(false);
+                      }
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {isWiping && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{isWiping ? 'جاري التصفير...' : 'نعم، تصفير نهائي'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isWiping}
+                    onClick={() => setConfirmReset(false)}
+                    className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -401,13 +498,13 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center shrink-0">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 shrink-0">
+          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
             Retaj Today • الموظف المسؤول: وعد السيد (مدير قسم التسويق)
           </p>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors"
+            className="px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
           >
             إغلاق
           </button>

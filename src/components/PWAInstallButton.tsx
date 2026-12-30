@@ -61,7 +61,7 @@ export const PWAInstallButton: React.FC<Props> = ({ className = '', variant = 'p
   };
 
   const openInFullWindow = () => {
-    window.open(window.location.href, '_blank');
+    window.open(window.location.href, '_blank', 'noopener,noreferrer');
   };
 
   // If already running standalone on header, show badge

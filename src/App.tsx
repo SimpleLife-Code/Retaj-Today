@@ -12,6 +12,9 @@ import { ClinicManagementModal } from './components/ClinicManagementModal';
 import { HolidaysDiscountsModal } from './components/HolidaysDiscountsModal';
 import { PrintReceiptModal } from './components/PrintReceiptModal';
 import { DataBackupModal } from './components/DataBackupModal';
+import { PatientSectionsModal } from './components/PatientSectionsModal';
+import { PatientColumnsModal } from './components/PatientColumnsModal';
+import { ImportClientsModal } from './components/ImportClientsModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { LoginPage } from './components/LoginPage';
 import { LogoLoader } from './components/LogoLoader';
@@ -20,16 +23,20 @@ import {
   INITIAL_CLINICS, 
   INITIAL_HOLIDAYS_DISCOUNTS, 
   INITIAL_PATIENTS, 
-  INITIAL_EXAMINATIONS 
+  INITIAL_EXAMINATIONS,
+  INITIAL_PATIENT_SECTIONS
 } from './data/seedData';
-import { Patient, Clinic, Examination, HolidayDiscount, ActiveTab } from './types';
+import { Patient, Clinic, Examination, HolidayDiscount, ActiveTab, PatientSection, PatientCustomColumn, ContactStatus } from './types';
+import { getContactStatusMeta } from './utils/contactStatus';
 import { 
   auth,
   firestoreService, 
   patientsCol, 
   examsCol, 
   clinicsCol, 
-  holidaysCol, 
+  holidaysCol,
+  patientSectionsCol,
+  patientColumnsCol,
   handleFirestoreError,
   OperationType,
   isEmailAllowed,
@@ -156,6 +163,24 @@ export default function App() {
     }
   });
 
+  const [patientSections, setPatientSections] = useState<PatientSection[]>(() => {
+    try {
+      const saved = localStorage.getItem('retaj_today_patient_sections');
+      return saved ? JSON.parse(saved) : INITIAL_PATIENT_SECTIONS;
+    } catch {
+      return INITIAL_PATIENT_SECTIONS;
+    }
+  });
+
+  const [patientColumns, setPatientColumns] = useState<PatientCustomColumn[]>(() => {
+    try {
+      const saved = localStorage.getItem('retaj_today_patient_columns');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean>(false);
 
   // Sync to LocalStorage
@@ -190,6 +215,22 @@ export default function App() {
       console.error(e);
     }
   }, [holidays]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('retaj_today_patient_sections', JSON.stringify(patientSections));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [patientSections]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('retaj_today_patient_columns', JSON.stringify(patientColumns));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [patientColumns]);
 
   // Connect & listen to real-time Firebase Firestore collections ONLY when authenticated
   useEffect(() => {
@@ -296,6 +337,66 @@ export default function App() {
       });
       unsubs.push(unsubHolidays);
 
+      // Listen to Patient Sections
+      const unsubSections = onSnapshot(patientSectionsCol, async (snapshot) => {
+        setIsFirebaseConnected(true);
+        if (!snapshot.empty) {
+          const loadedSections: PatientSection[] = snapshot.docs
+            .map((doc) => ({
+              ...(doc.data() as PatientSection),
+              id: doc.id
+            }))
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          setPatientSections(loadedSections);
+          try {
+            localStorage.setItem('retaj_today_patient_sections', JSON.stringify(loadedSections));
+          } catch {}
+          localStorage.setItem('retaj_sections_seeded_db_v1', 'true');
+        } else {
+          const alreadySeeded = localStorage.getItem('retaj_sections_seeded_db_v1');
+          if (!alreadySeeded) {
+            let allSaved = true;
+            for (const sec of INITIAL_PATIENT_SECTIONS) {
+              try {
+                await firestoreService.savePatientSection(sec);
+              } catch (err) {
+                allSaved = false;
+                console.error(err);
+              }
+            }
+            if (allSaved) {
+              localStorage.setItem('retaj_sections_seeded_db_v1', 'true');
+            }
+          } else {
+            setPatientSections([]);
+            try {
+              localStorage.setItem('retaj_today_patient_sections', JSON.stringify([]));
+            } catch {}
+          }
+        }
+      }, (error) => {
+        handleFirestoreError(error, OperationType.GET, 'patientSections');
+      });
+      unsubs.push(unsubSections);
+
+      // Listen to Custom Patient Columns
+      const unsubColumns = onSnapshot(patientColumnsCol, (snapshot) => {
+        setIsFirebaseConnected(true);
+        const loadedColumns: PatientCustomColumn[] = snapshot.docs
+          .map((doc) => ({
+            ...(doc.data() as PatientCustomColumn),
+            id: doc.id
+          }))
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        setPatientColumns(loadedColumns);
+        try {
+          localStorage.setItem('retaj_today_patient_columns', JSON.stringify(loadedColumns));
+        } catch {}
+      }, (error) => {
+        handleFirestoreError(error, OperationType.GET, 'patientColumns');
+      });
+      unsubs.push(unsubColumns);
+
     } catch (err) {
       console.warn('Firebase real-time connection notice:', err);
     }
@@ -306,18 +407,33 @@ export default function App() {
   }, [currentUser]);
 
   // Sync all records manually to Firebase
-  const syncAllToFirebase = async () => {
-    for (const p of patients) {
+  const syncAllToFirebase = async (override?: {
+    patients?: Patient[];
+    examinations?: Examination[];
+    clinics?: Clinic[];
+    holidays?: HolidayDiscount[];
+    patientSections?: PatientSection[];
+  }) => {
+    const pList = override?.patients ?? patients;
+    const eList = override?.examinations ?? examinations;
+    const cList = override?.clinics ?? clinics;
+    const hList = override?.holidays ?? holidays;
+    const sList = override?.patientSections ?? patientSections;
+
+    for (const p of pList) {
       await firestoreService.savePatient(p);
     }
-    for (const e of examinations) {
+    for (const e of eList) {
       await firestoreService.saveExamination(e);
     }
-    for (const c of clinics) {
+    for (const c of cList) {
       await firestoreService.saveClinic(c);
     }
-    for (const h of holidays) {
+    for (const h of hList) {
       await firestoreService.saveHoliday(h);
+    }
+    for (const sec of sList) {
+      await firestoreService.savePatientSection(sec);
     }
     setIsFirebaseConnected(true);
   };
@@ -340,6 +456,11 @@ export default function App() {
   const [defaultPatientIdForExam, setDefaultPatientIdForExam] = useState<string | undefined>(undefined);
   const [isPatientFormOpen, setIsPatientFormOpen] = useState(false);
   const [patientToEdit, setPatientToEdit] = useState<Patient | null>(null);
+  const [defaultSectionIdForPatient, setDefaultSectionIdForPatient] = useState<string | undefined>(undefined);
+  const [isSectionsModalOpen, setIsSectionsModalOpen] = useState(false);
+  const [isColumnsModalOpen, setIsColumnsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [defaultSectionIdForImport, setDefaultSectionIdForImport] = useState<string | undefined>(undefined);
   const [isReExamAlertsOpen, setIsReExamAlertsOpen] = useState(false);
   const [isClinicsModalOpen, setIsClinicsModalOpen] = useState(false);
   const [isHolidaysModalOpen, setIsHolidaysModalOpen] = useState(false);
@@ -352,9 +473,17 @@ export default function App() {
   const closeTopModalOrGoBack = () => {
     if (isPrintReceiptOpen) {
       setIsPrintReceiptOpen(false);
+    } else if (isImportModalOpen) {
+      setIsImportModalOpen(false);
+      setDefaultSectionIdForImport(undefined);
+    } else if (isColumnsModalOpen) {
+      setIsColumnsModalOpen(false);
+    } else if (isSectionsModalOpen) {
+      setIsSectionsModalOpen(false);
     } else if (isPatientFormOpen) {
       setIsPatientFormOpen(false);
       setPatientToEdit(null);
+      setDefaultSectionIdForPatient(undefined);
     } else if (isNewExamOpen) {
       setIsNewExamOpen(false);
       setExamToEdit(null);
@@ -401,6 +530,9 @@ export default function App() {
     };
   }, [
     isPrintReceiptOpen,
+    isImportModalOpen,
+    isColumnsModalOpen,
+    isSectionsModalOpen,
     isPatientFormOpen,
     selectedPatientFile,
     isNewExamOpen,
@@ -442,15 +574,27 @@ export default function App() {
     setIsNewExamOpen(true);
   };
 
-  const handleOpenAddPatient = () => {
+  const handleOpenAddPatient = (defaultSectionId?: string) => {
     pushModalHistory();
     setPatientToEdit(null);
+    setDefaultSectionIdForPatient(defaultSectionId);
     setIsPatientFormOpen(true);
+  };
+
+  const handleOpenManageSections = () => {
+    pushModalHistory();
+    setIsSectionsModalOpen(true);
+  };
+
+  const handleOpenManageColumns = () => {
+    pushModalHistory();
+    setIsColumnsModalOpen(true);
   };
 
   const handleOpenEditPatient = (patient: Patient) => {
     pushModalHistory();
     setPatientToEdit(patient);
+    setDefaultSectionIdForPatient(undefined);
     setIsPatientFormOpen(true);
   };
 
@@ -485,6 +629,7 @@ export default function App() {
         nationalId: patientData.nationalId || '',
         address: patientData.address || 'دولة الإمارات',
         medicalHistory: patientData.medicalHistory || '',
+        sectionId: patientData.sectionId || '',
         createdAt: exam.date,
         notes: ''
       };
@@ -703,27 +848,206 @@ export default function App() {
     }
   };
 
+  const handleSavePatientSection = async (section: PatientSection) => {
+    setPatientSections((prev) => {
+      const idx = prev.findIndex((s) => s.id === section.id);
+      const updated = idx >= 0
+        ? prev.map((s) => (s.id === section.id ? section : s))
+        : [...prev, section];
+      updated.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      try {
+        localStorage.setItem('retaj_today_patient_sections', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    await firestoreService.savePatientSection(section);
+    showToast(`تم حفظ قسم «${section.name}» بنجاح`);
+  };
+
+  const handleDeletePatientSection = async (sectionId: string) => {
+    const targetSection = patientSections.find((s) => s.id === sectionId);
+    const affectedPatients = patients.filter((p) => p.sectionId === sectionId);
+
+    setPatientSections((prev) => {
+      const updated = prev.filter((s) => s.id !== sectionId);
+      try {
+        localStorage.setItem('retaj_today_patient_sections', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    if (affectedPatients.length > 0) {
+      setPatients((prev) =>
+        prev.map((p) => (p.sectionId === sectionId ? { ...p, sectionId: '' } : p))
+      );
+      setSelectedPatientFile((prev) =>
+        prev && prev.sectionId === sectionId ? { ...prev, sectionId: '' } : prev
+      );
+    }
+
+    await firestoreService.deletePatientSection(sectionId);
+    for (const pat of affectedPatients) {
+      await firestoreService.savePatient({ ...pat, sectionId: '' }).catch(console.error);
+    }
+    showToast(`تم حذف قسم «${targetSection?.name || ''}» ونقل ملفاته إلى غير مصنف`);
+  };
+
+  const handleAssignPatientSection = (patientId: string, sectionId: string) => {
+    const targetPatient = patients.find((p) => p.id === patientId);
+    if (!targetPatient) return;
+
+    const updatedPatient: Patient = { ...targetPatient, sectionId };
+    setPatients((prev) => prev.map((p) => (p.id === patientId ? updatedPatient : p)));
+    setSelectedPatientFile((prev) =>
+      prev && prev.id === patientId ? updatedPatient : prev
+    );
+    firestoreService.savePatient(updatedPatient).catch(console.error);
+
+    const secName = sectionId
+      ? patientSections.find((s) => s.id === sectionId)?.name || 'القسم'
+      : 'غير مصنف';
+    showToast(`تم نقل «${targetPatient.fullName}» إلى قسم: ${secName}`);
+  };
+
+  const handleUpdatePatientContactStatus = (patientId: string, contactStatus: ContactStatus) => {
+    const targetPatient = patients.find((p) => p.id === patientId);
+    if (!targetPatient) return;
+
+    const updatedPatient: Patient = {
+      ...targetPatient,
+      contactStatus,
+      lastContactAt: new Date().toISOString()
+    };
+    setPatients((prev) => prev.map((p) => (p.id === patientId ? updatedPatient : p)));
+    setSelectedPatientFile((prev) =>
+      prev && prev.id === patientId ? updatedPatient : prev
+    );
+    firestoreService.savePatient(updatedPatient).catch(console.error);
+
+    const statusMeta = getContactStatusMeta(contactStatus);
+    showToast(`تم تحديث حالة التواصل لـ «${targetPatient.fullName}»: ${statusMeta.label}`);
+  };
+
+  const handleSavePatientColumn = async (column: PatientCustomColumn) => {
+    setPatientColumns((prev) => {
+      const idx = prev.findIndex((c) => c.id === column.id);
+      const updated = idx >= 0
+        ? prev.map((c) => (c.id === column.id ? column : c))
+        : [...prev, column];
+      updated.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      try {
+        localStorage.setItem('retaj_today_patient_columns', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    await firestoreService.savePatientColumn(column);
+    showToast(`تم حفظ عمود «${column.label}» بنجاح`);
+  };
+
+  const handleDeletePatientColumn = async (columnId: string) => {
+    const target = patientColumns.find((c) => c.id === columnId);
+    setPatientColumns((prev) => {
+      const updated = prev.filter((c) => c.id !== columnId);
+      try {
+        localStorage.setItem('retaj_today_patient_columns', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    await firestoreService.deletePatientColumn(columnId);
+    showToast(`تم حذف عمود «${target?.label || ''}»`);
+  };
+
+  const handleOpenImportForSection = (defaultSectionId?: string) => {
+    pushModalHistory();
+    setDefaultSectionIdForImport(defaultSectionId);
+    setIsImportModalOpen(true);
+  };
+
+  const handleCommitImportedPatient = async (patient: Patient) => {
+    await firestoreService.savePatient(patient);
+  };
+
+  const handlePatientsBatchUpdated = (added: Patient[], updated: Patient[]) => {
+    setPatients((prev) => {
+      const updatedMap = new Map(updated.map((p) => [p.id, p]));
+      const next = prev.map((p) => updatedMap.get(p.id) || p);
+      const existingIds = new Set(next.map((p) => p.id));
+      const newUnique = added.filter((p) => !existingIds.has(p.id));
+      const merged = [...newUnique, ...next];
+      try {
+        localStorage.setItem('retaj_today_patients', JSON.stringify(merged));
+      } catch {}
+      return merged;
+    });
+
+    if (added.length > 0 || updated.length > 0) {
+      showToast(
+        `تم استيراد ${added.length} عميل جديد${updated.length > 0 ? ` وتحديث حقول فارغة لـ ${updated.length}` : ''} بنجاح`
+      );
+    }
+  };
+
   const handleRestoreData = (backup: {
     patients: Patient[];
     clinics: Clinic[];
     examinations: Examination[];
     holidays: HolidayDiscount[];
+    patientSections?: PatientSection[];
   }) => {
     if (backup.patients) setPatients(backup.patients);
     if (backup.clinics) setClinics(backup.clinics);
     if (backup.examinations) setExaminations(backup.examinations);
     if (backup.holidays) setHolidays(backup.holidays);
-    // Push restored data to Firebase
-    syncAllToFirebase().catch(console.error);
+    if (backup.patientSections) setPatientSections(backup.patientSections);
+    // Push restored data directly to Firebase
+    syncAllToFirebase({
+      patients: backup.patients,
+      clinics: backup.clinics,
+      examinations: backup.examinations,
+      holidays: backup.holidays,
+      patientSections: backup.patientSections
+    }).catch(console.error);
   };
 
-  const handleResetToDefaults = () => {
+  const handleWipeClientsAndExams = async (options: {
+    clearCustomColumns: boolean;
+    clearSections: boolean;
+  }) => {
+    const patientsDeleted = await firestoreService.clearCollection('patients');
+    const examinationsDeleted = await firestoreService.clearCollection('examinations');
+    let columnsDeleted = 0;
+    let sectionsDeleted = 0;
+
     setPatients(INITIAL_PATIENTS);
-    setClinics(INITIAL_CLINICS);
     setExaminations(INITIAL_EXAMINATIONS);
-    setHolidays(INITIAL_HOLIDAYS_DISCOUNTS);
-    localStorage.removeItem('retaj_today_patients');
-    localStorage.removeItem('retaj_today_examinations');
+    setSelectedPatientFile(null);
+    localStorage.setItem('retaj_today_patients', JSON.stringify([]));
+    localStorage.setItem('retaj_today_examinations', JSON.stringify([]));
+
+    if (options.clearCustomColumns) {
+      columnsDeleted = await firestoreService.clearCollection('patientColumns');
+      setPatientColumns([]);
+      localStorage.setItem('retaj_today_patient_columns', JSON.stringify([]));
+    }
+
+    if (options.clearSections) {
+      sectionsDeleted = await firestoreService.clearCollection('patientSections');
+      setPatientSections([]);
+      localStorage.setItem('retaj_today_patient_sections', JSON.stringify([]));
+      // Prevent onSnapshot from auto-re-seeding default sections immediately after deliberate wipe
+      localStorage.setItem('retaj_sections_seeded_db_v1', 'true');
+    }
+
+    showToast(
+      `تم تصفير ${patientsDeleted} عميل/مريض و ${examinationsDeleted} كشف نهائياً`
+    );
+
+    return {
+      patientsDeleted,
+      examinationsDeleted,
+      columnsDeleted,
+      sectionsDeleted
+    };
   };
 
   const handleLogout = async () => {
@@ -773,14 +1097,14 @@ export default function App() {
 
       {/* Toast Feedback Banner */}
       {toastMessage && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[90] px-4 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow-xl flex items-center gap-2 animate-in fade-in">
+        <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[90] max-w-[calc(100vw-1.5rem)] px-4 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow-xl flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{toastMessage}</span>
+          <span className="text-center leading-snug">{toastMessage}</span>
         </div>
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         
         {/* Active Tab View */}
         {activeTab === 'control-panel' && (
@@ -789,11 +1113,16 @@ export default function App() {
             examinations={examinations}
             clinics={clinics}
             holidays={holidays}
+            patientSections={patientSections}
             globalSearchQuery={searchQuery}
             onOpenAddPatient={handleOpenAddPatient}
             onEditPatient={handleOpenEditPatient}
             onDeletePatient={handleDeletePatient}
             onSelectPatient={handleSelectPatient}
+            onOpenManageSections={handleOpenManageSections}
+            onOpenImportForSection={handleOpenImportForSection}
+            onAssignPatientSection={handleAssignPatientSection}
+            onUpdateContactStatus={handleUpdatePatientContactStatus}
             onOpenNewExam={handleOpenNewExam}
             onEditExam={handleOpenEditExam}
             onDeleteExam={handleDeleteExam}
@@ -846,27 +1175,34 @@ export default function App() {
           <PatientsTable
             patients={patients}
             examinations={examinations}
+            patientSections={patientSections}
+            customColumns={patientColumns}
             searchQuery={searchQuery}
             onOpenNewExamForPatient={handleOpenNewExam}
             onSelectPatient={handleSelectPatient}
             onOpenAddPatient={handleOpenAddPatient}
             onEditPatient={handleOpenEditPatient}
             onDeletePatient={handleDeletePatient}
+            onOpenManageSections={handleOpenManageSections}
+            onOpenManageColumns={handleOpenManageColumns}
+            onOpenImportForSection={handleOpenImportForSection}
+            onAssignPatientSection={handleAssignPatientSection}
+            onUpdateContactStatus={handleUpdatePatientContactStatus}
           />
         )}
 
         {activeTab === 'clinics' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
               <div>
-                <h3 className="text-lg font-black text-slate-900 dark:text-white">العيادات الطبية التخصصية • Retaj Today (ريتاج اليوم)</h3>
+                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">العيادات الطبية التخصصية • Retaj Today (ريتاج اليوم)</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   قائمة العيادات المعتمدة، أسعار الكشف بالدرهم الإماراتي (AED)، ومدة إعادة الكشف المجانية
                 </p>
               </div>
               <button
                 onClick={() => { pushModalHistory(); setIsClinicsModalOpen(true); }}
-                className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5"
+                className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>إضافة أو تعديل عيادة</span>
@@ -912,11 +1248,11 @@ export default function App() {
 
         {activeTab === 'holidays' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-black text-slate-900 dark:text-white">أعياد ومناسبات دولة الإمارات والخصومات</h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">🇦🇪 عروض الإمارات</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">أعياد ومناسبات دولة الإمارات والخصومات</h3>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 shrink-0">🇦🇪 عروض الإمارات</span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   تحديد مواسم الأعياد الوطنية والدينية بدولة الإمارات لتفعيل خصومات حصرية لمرضى المركز
@@ -924,10 +1260,10 @@ export default function App() {
               </div>
               <button
                 onClick={() => { pushModalHistory(); setIsHolidaysModalOpen(true); }}
-                className="px-4 py-2 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-700 hover:to-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5"
+                className="px-4 py-2 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-700 hover:to-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>+ إضافة مناسبة يدوياً</span>
+                <span>إضافة مناسبة يدوياً</span>
               </button>
             </div>
 
@@ -985,21 +1321,22 @@ export default function App() {
       </main>
 
       {/* Floating Direct PWA Install Bar */}
-      <footer className="mt-auto bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-3 px-4 print:hidden transition-colors">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex items-center gap-2">
+      <footer className="mt-auto bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] px-3 sm:px-5 lg:px-6 print:hidden transition-colors">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 text-xs text-slate-500 dark:text-slate-400 text-center sm:text-right">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
             <div className="w-6 h-6 shrink-0 flex items-center justify-center">
               <BrandLogo className="w-full h-full object-contain" />
             </div>
             <span className="font-bold text-slate-800 dark:text-white">Retaj Today | ريتاج اليوم • مركز رتاج الطبي (الإمارات 🇦🇪)</span>
-            <span>• الحساب: {currentUser.email}</span>
+            <span className="hidden md:inline">•</span>
+            <span className="truncate max-w-[260px] sm:max-w-none" dir="ltr">{currentUser.email}</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <PWAInstallButton variant="compact" />
             <button
               onClick={() => { pushModalHistory(); setIsDataBackupOpen(true); }}
-              className="text-sky-600 dark:text-sky-400 hover:underline font-bold"
+              className="text-sky-600 dark:text-sky-400 hover:underline font-bold cursor-pointer"
             >
               النسخ الاحتياطي والمزامنة السحابية
             </button>
@@ -1017,6 +1354,7 @@ export default function App() {
         patients={patients}
         clinics={examToEdit ? clinics : clinics.filter((c) => c.active)}
         holidays={examToEdit ? holidays : holidays.filter((h) => h.isActive)}
+        patientSections={patientSections}
         onSaveExam={handleSaveExam}
         onUpdateExam={handleUpdateExam}
         onOpenNewClinic={() => setIsClinicsModalOpen(true)}
@@ -1029,10 +1367,50 @@ export default function App() {
         onClose={() => {
           setIsPatientFormOpen(false);
           setPatientToEdit(null);
+          setDefaultSectionIdForPatient(undefined);
         }}
         patientToEdit={patientToEdit}
         patientsCount={patients.length}
+        patientSections={patientSections}
+        customColumns={patientColumns}
+        defaultSectionId={defaultSectionIdForPatient}
         onSavePatient={handleSavePatientFromForm}
+      />
+
+      <PatientSectionsModal
+        isOpen={isSectionsModalOpen}
+        onClose={() => setIsSectionsModalOpen(false)}
+        sections={patientSections}
+        patients={patients}
+        onSaveSection={handleSavePatientSection}
+        onDeleteSection={handleDeletePatientSection}
+        onImportToSection={(sectionId) => {
+          setIsSectionsModalOpen(false);
+          handleOpenImportForSection(sectionId);
+        }}
+      />
+
+      <PatientColumnsModal
+        isOpen={isColumnsModalOpen}
+        onClose={() => setIsColumnsModalOpen(false)}
+        columns={patientColumns}
+        onSaveColumn={handleSavePatientColumn}
+        onDeleteColumn={handleDeletePatientColumn}
+      />
+
+      <ImportClientsModal
+        isOpen={isImportModalOpen}
+        onClose={() => {
+          setIsImportModalOpen(false);
+          setDefaultSectionIdForImport(undefined);
+        }}
+        patients={patients}
+        patientSections={patientSections}
+        customColumns={patientColumns}
+        defaultSectionId={defaultSectionIdForImport}
+        onSaveCustomColumn={handleSavePatientColumn}
+        onCommitPatient={handleCommitImportedPatient}
+        onPatientsBatchUpdated={handlePatientsBatchUpdated}
       />
 
       <ReExamAlertsModal
@@ -1054,6 +1432,8 @@ export default function App() {
             : null
         }
         examinations={examinations}
+        patientSections={patientSections}
+        customColumns={patientColumns}
         onOpenNewExamForPatient={(patId) => handleOpenNewExam(patId)}
         onPrintExam={handlePrintExam}
         onUpdatePatient={handleUpdatePatient}
@@ -1093,9 +1473,11 @@ export default function App() {
         clinics={clinics}
         examinations={examinations}
         holidays={holidays}
+        patientSections={patientSections}
+        customColumnsCount={patientColumns.length}
         onRestoreData={handleRestoreData}
-        onResetToDefaults={handleResetToDefaults}
-        onSyncAllToFirebase={syncAllToFirebase}
+        onWipeClientsAndExams={handleWipeClientsAndExams}
+        onSyncAllToFirebase={() => syncAllToFirebase()}
         isFirebaseConnected={isFirebaseConnected}
       />
 
