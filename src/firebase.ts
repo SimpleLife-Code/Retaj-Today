@@ -277,7 +277,13 @@ export const firestoreService = {
 
   // Bulk delete all documents in a collection (used for clean handover wipe)
   async clearCollection(
-    collectionName: 'patients' | 'examinations' | 'patientColumns' | 'patientSections'
+    collectionName:
+      | 'patients'
+      | 'examinations'
+      | 'patientColumns'
+      | 'patientSections'
+      | 'clinics'
+      | 'holidays'
   ): Promise<number> {
     try {
       const colRef = collection(db, collectionName);

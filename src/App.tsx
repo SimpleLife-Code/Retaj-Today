@@ -48,9 +48,8 @@ import { onSnapshot } from 'firebase/firestore';
 import { 
   Plus, 
   CheckCircle2, 
-  Edit2, 
-  Trash2, 
-  Power 
+  Building2,
+  Sparkles
 } from 'lucide-react';
 
 export default function App() {
@@ -271,109 +270,51 @@ export default function App() {
       });
       unsubs.push(unsubExams);
 
-      // Listen to Clinics
-      const unsubClinics = onSnapshot(clinicsCol, async (snapshot) => {
+      // Listen to Clinics (no auto-seeding so handover stays truly empty from zero)
+      const unsubClinics = onSnapshot(clinicsCol, (snapshot) => {
         setIsFirebaseConnected(true);
-        if (!snapshot.empty) {
-          const loadedClinics: Clinic[] = snapshot.docs.map((doc) => ({
-            ...(doc.data() as Clinic),
-            id: doc.id
-          }));
-          setClinics(loadedClinics);
-          try {
-            localStorage.setItem('retaj_today_clinics', JSON.stringify(loadedClinics));
-          } catch {}
-          localStorage.setItem('retaj_clinics_seeded_db_v2', 'true');
-        } else {
-          // If Firestore is empty: seed default clinics once if never seeded
-          const alreadySeeded = localStorage.getItem('retaj_clinics_seeded_db_v2');
-          if (!alreadySeeded) {
-            for (const c of INITIAL_CLINICS) {
-              await firestoreService.saveClinic(c).catch(console.error);
-            }
-            localStorage.setItem('retaj_clinics_seeded_db_v2', 'true');
-          } else {
-            // Already seeded previously and now empty -> user deleted all clinics
-            setClinics([]);
-            try {
-              localStorage.setItem('retaj_today_clinics', JSON.stringify([]));
-            } catch {}
-          }
-        }
+        const loadedClinics: Clinic[] = snapshot.docs.map((doc) => ({
+          ...(doc.data() as Clinic),
+          id: doc.id
+        }));
+        setClinics(loadedClinics);
+        try {
+          localStorage.setItem('retaj_today_clinics', JSON.stringify(loadedClinics));
+        } catch {}
       }, (error) => {
         handleFirestoreError(error, OperationType.GET, 'clinics');
       });
       unsubs.push(unsubClinics);
 
-      // Listen to Holidays
-      const unsubHolidays = onSnapshot(holidaysCol, async (snapshot) => {
+      // Listen to Holidays (no auto-seeding so handover stays truly empty from zero)
+      const unsubHolidays = onSnapshot(holidaysCol, (snapshot) => {
         setIsFirebaseConnected(true);
-        if (!snapshot.empty) {
-          const loadedHolidays: HolidayDiscount[] = snapshot.docs.map((doc) => ({
-            ...(doc.data() as HolidayDiscount),
-            id: doc.id
-          }));
-          setHolidays(loadedHolidays);
-          try {
-            localStorage.setItem('retaj_today_holidays', JSON.stringify(loadedHolidays));
-          } catch {}
-          localStorage.setItem('retaj_holidays_seeded_db_v2', 'true');
-        } else {
-          const alreadySeeded = localStorage.getItem('retaj_holidays_seeded_db_v2');
-          if (!alreadySeeded) {
-            for (const h of INITIAL_HOLIDAYS_DISCOUNTS) {
-              await firestoreService.saveHoliday(h).catch(console.error);
-            }
-            localStorage.setItem('retaj_holidays_seeded_db_v2', 'true');
-          } else {
-            setHolidays([]);
-            try {
-              localStorage.setItem('retaj_today_holidays', JSON.stringify([]));
-            } catch {}
-          }
-        }
+        const loadedHolidays: HolidayDiscount[] = snapshot.docs.map((doc) => ({
+          ...(doc.data() as HolidayDiscount),
+          id: doc.id
+        }));
+        setHolidays(loadedHolidays);
+        try {
+          localStorage.setItem('retaj_today_holidays', JSON.stringify(loadedHolidays));
+        } catch {}
       }, (error) => {
         handleFirestoreError(error, OperationType.GET, 'holidays');
       });
       unsubs.push(unsubHolidays);
 
-      // Listen to Patient Sections
-      const unsubSections = onSnapshot(patientSectionsCol, async (snapshot) => {
+      // Listen to Patient Sections (no auto-seeding so handover stays truly empty from zero)
+      const unsubSections = onSnapshot(patientSectionsCol, (snapshot) => {
         setIsFirebaseConnected(true);
-        if (!snapshot.empty) {
-          const loadedSections: PatientSection[] = snapshot.docs
-            .map((doc) => ({
-              ...(doc.data() as PatientSection),
-              id: doc.id
-            }))
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-          setPatientSections(loadedSections);
-          try {
-            localStorage.setItem('retaj_today_patient_sections', JSON.stringify(loadedSections));
-          } catch {}
-          localStorage.setItem('retaj_sections_seeded_db_v1', 'true');
-        } else {
-          const alreadySeeded = localStorage.getItem('retaj_sections_seeded_db_v1');
-          if (!alreadySeeded) {
-            let allSaved = true;
-            for (const sec of INITIAL_PATIENT_SECTIONS) {
-              try {
-                await firestoreService.savePatientSection(sec);
-              } catch (err) {
-                allSaved = false;
-                console.error(err);
-              }
-            }
-            if (allSaved) {
-              localStorage.setItem('retaj_sections_seeded_db_v1', 'true');
-            }
-          } else {
-            setPatientSections([]);
-            try {
-              localStorage.setItem('retaj_today_patient_sections', JSON.stringify([]));
-            } catch {}
-          }
-        }
+        const loadedSections: PatientSection[] = snapshot.docs
+          .map((doc) => ({
+            ...(doc.data() as PatientSection),
+            id: doc.id
+          }))
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        setPatientSections(loadedSections);
+        try {
+          localStorage.setItem('retaj_today_patient_sections', JSON.stringify(loadedSections));
+        } catch {}
       }, (error) => {
         handleFirestoreError(error, OperationType.GET, 'patientSections');
       });
@@ -1009,20 +950,33 @@ export default function App() {
     }).catch(console.error);
   };
 
-  const handleWipeClientsAndExams = async (options: {
+  const handleWipeAllData = async (options: {
+    clearPatients: boolean;
+    clearExaminations: boolean;
     clearCustomColumns: boolean;
     clearSections: boolean;
+    clearClinics: boolean;
+    clearHolidays: boolean;
   }) => {
-    const patientsDeleted = await firestoreService.clearCollection('patients');
-    const examinationsDeleted = await firestoreService.clearCollection('examinations');
+    let patientsDeleted = 0;
+    let examinationsDeleted = 0;
     let columnsDeleted = 0;
     let sectionsDeleted = 0;
+    let clinicsDeleted = 0;
+    let holidaysDeleted = 0;
 
-    setPatients(INITIAL_PATIENTS);
-    setExaminations(INITIAL_EXAMINATIONS);
-    setSelectedPatientFile(null);
-    localStorage.setItem('retaj_today_patients', JSON.stringify([]));
-    localStorage.setItem('retaj_today_examinations', JSON.stringify([]));
+    if (options.clearPatients) {
+      patientsDeleted = await firestoreService.clearCollection('patients');
+      setPatients([]);
+      setSelectedPatientFile(null);
+      localStorage.setItem('retaj_today_patients', JSON.stringify([]));
+    }
+
+    if (options.clearExaminations) {
+      examinationsDeleted = await firestoreService.clearCollection('examinations');
+      setExaminations([]);
+      localStorage.setItem('retaj_today_examinations', JSON.stringify([]));
+    }
 
     if (options.clearCustomColumns) {
       columnsDeleted = await firestoreService.clearCollection('patientColumns');
@@ -1034,19 +988,42 @@ export default function App() {
       sectionsDeleted = await firestoreService.clearCollection('patientSections');
       setPatientSections([]);
       localStorage.setItem('retaj_today_patient_sections', JSON.stringify([]));
-      // Prevent onSnapshot from auto-re-seeding default sections immediately after deliberate wipe
-      localStorage.setItem('retaj_sections_seeded_db_v1', 'true');
     }
 
-    showToast(
-      `تم تصفير ${patientsDeleted} عميل/مريض و ${examinationsDeleted} كشف نهائياً`
-    );
+    if (options.clearClinics) {
+      clinicsDeleted = await firestoreService.clearCollection('clinics');
+      setClinics([]);
+      localStorage.setItem('retaj_today_clinics', JSON.stringify([]));
+    }
+
+    if (options.clearHolidays) {
+      holidaysDeleted = await firestoreService.clearCollection('holidays');
+      setHolidays([]);
+      localStorage.setItem('retaj_today_holidays', JSON.stringify([]));
+    }
+
+    // Remove legacy seeding flags and purge old SW caches so the browser is completely clean
+    localStorage.removeItem('retaj_clinics_seeded_db_v2');
+    localStorage.removeItem('retaj_holidays_seeded_db_v2');
+    localStorage.removeItem('retaj_sections_seeded_db_v1');
+    if ('caches' in window) {
+      const keys = await caches.keys().catch(() => [] as string[]);
+      await Promise.all(
+        keys
+          .filter((k) => k.startsWith('retaj-medical'))
+          .map((k) => caches.delete(k).catch(() => false))
+      );
+    }
+
+    showToast('تم تنفيذ التصفير الشامل بنجاح وأصبح التطبيق جاهزاً للتسليم');
 
     return {
       patientsDeleted,
       examinationsDeleted,
       columnsDeleted,
-      sectionsDeleted
+      sectionsDeleted,
+      clinicsDeleted,
+      holidaysDeleted
     };
   };
 
@@ -1209,6 +1186,17 @@ export default function App() {
               </button>
             </div>
 
+            {clinics.length === 0 ? (
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-2">
+                <Building2 className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                  لا توجد عيادات مسجلة حالياً
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  اضغط على «إضافة أو تعديل عيادة» أعلاه لإضافة عيادات المركز من الصفر.
+                </p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {clinics.map((c) => (
                 <div key={c.id} className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between gap-3">
@@ -1236,13 +1224,14 @@ export default function App() {
 
                   <button
                     onClick={() => { pushModalHistory(); setIsClinicsModalOpen(true); }}
-                    className="w-full py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors"
+                    className="w-full py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors cursor-pointer"
                   >
                     تعديل بيانات العيادة
                   </button>
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
 
@@ -1267,6 +1256,17 @@ export default function App() {
               </button>
             </div>
 
+            {holidays.length === 0 ? (
+              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-2">
+                <Sparkles className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                  لا توجد عروض أو خصومات مسجلة حالياً
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  اضغط على «إضافة مناسبة يدوياً» أعلاه لإضافة العروض الخاصة بك.
+                </p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {holidays.map((h) => (
                 <div 
@@ -1284,7 +1284,7 @@ export default function App() {
                       </span>
                       <button
                         onClick={() => handleToggleHoliday(h.id)}
-                        className={`text-xs font-extrabold px-3 py-1 rounded-full ${
+                        className={`text-xs font-extrabold px-3 py-1 rounded-full cursor-pointer ${
                           h.isActive ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                         }`}
                       >
@@ -1308,13 +1308,14 @@ export default function App() {
 
                   <button
                     onClick={() => handleToggleHoliday(h.id)}
-                    className="w-full py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors"
+                    className="w-full py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors cursor-pointer"
                   >
                     {h.isActive ? 'إيقاف هذا العرض' : 'تفعيل هذا العرض للكشوفات'}
                   </button>
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
 
@@ -1476,7 +1477,7 @@ export default function App() {
         patientSections={patientSections}
         customColumnsCount={patientColumns.length}
         onRestoreData={handleRestoreData}
-        onWipeClientsAndExams={handleWipeClientsAndExams}
+        onWipeAllData={handleWipeAllData}
         onSyncAllToFirebase={() => syncAllToFirebase()}
         isFirebaseConnected={isFirebaseConnected}
       />

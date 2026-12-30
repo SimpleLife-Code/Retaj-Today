@@ -3,9 +3,10 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
 
-// Manage Service Worker cleanly:
-// - In development, unregister any old SW so mobile/preview never gets stuck on stale cached bundles.
-// - In production, register SW and trigger update check.
+// Manage Service Worker cleanly so live deployments always load the latest version:
+// - In development, unregister any old SW and clear old caches.
+// - In production, bypass HTTP cache when checking sw.js, activate new SW immediately,
+//   and reload the page once when a new SW takes control.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     if (import.meta.env.DEV) {
@@ -23,9 +24,31 @@ if ('serviceWorker' in navigator) {
       }
     } else {
       const swUrl = `${import.meta.env.BASE_URL}sw.js`;
+      let refreshing = false;
+
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+
       navigator.serviceWorker
-        .register(swUrl)
+        .register(swUrl, { updateViaCache: 'none' })
         .then((reg) => {
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                newWorker.postMessage({ type: 'SKIP_WAITING' });
+              }
+            });
+          });
+
           reg.update().catch(() => {});
         })
         .catch((err) => {

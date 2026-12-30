@@ -29,14 +29,20 @@ interface DataBackupModalProps {
     holidays: HolidayDiscount[];
     patientSections?: PatientSection[];
   }) => void;
-  onWipeClientsAndExams: (options: {
+  onWipeAllData: (options: {
+    clearPatients: boolean;
+    clearExaminations: boolean;
     clearCustomColumns: boolean;
     clearSections: boolean;
+    clearClinics: boolean;
+    clearHolidays: boolean;
   }) => Promise<{
     patientsDeleted: number;
     examinationsDeleted: number;
     columnsDeleted: number;
     sectionsDeleted: number;
+    clinicsDeleted: number;
+    holidaysDeleted: number;
   }>;
   onSyncAllToFirebase: () => Promise<void>;
   isFirebaseConnected: boolean;
@@ -52,7 +58,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
   holidays,
   patientSections = [],
   onRestoreData,
-  onWipeClientsAndExams,
+  onWipeAllData,
   onSyncAllToFirebase,
   isFirebaseConnected,
   customColumnsCount = 0
@@ -63,8 +69,12 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
   const [isSyncing, setIsSyncing] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [isWiping, setIsWiping] = useState(false);
-  const [clearCustomColumns, setClearCustomColumns] = useState(false);
-  const [clearSections, setClearSections] = useState(false);
+  const [clearPatients, setClearPatients] = useState(true);
+  const [clearExaminations, setClearExaminations] = useState(true);
+  const [clearCustomColumns, setClearCustomColumns] = useState(true);
+  const [clearSections, setClearSections] = useState(true);
+  const [clearClinics, setClearClinics] = useState(true);
+  const [clearHolidays, setClearHolidays] = useState(true);
 
   // Export JSON (Records technique)
   const handleExportJSON = () => {
@@ -392,34 +402,48 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
 
           </div>
 
-          {/* Cloud + Local Handover Wipe */}
+          {/* Full Cloud + Local Handover Wipe (From Zero) */}
           <div className="p-4 rounded-2xl border border-red-200 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/20 space-y-3 text-xs">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1">
                 <h5 className="font-black text-red-700 dark:text-red-400 flex items-center gap-1.5">
                   <Trash2 className="w-4 h-4 shrink-0" />
-                  <span>تصفير بيانات العملاء والمرضى والكشوفات (تسليم التطبيق)</span>
+                  <span>تصفير شامل لكل البيانات (تسليم التطبيق من الصفر)</span>
                 </h5>
                 <p className="text-[11px] text-red-700/80 dark:text-red-300/80 leading-relaxed">
-                  يحذف جميع ملفات المرضى/العملاء ({patients.length}) وجميع الكشوفات ({examinations.length}) نهائياً من قاعدة البيانات السحابية (Firebase) ومن هذا الجهاز، مع الإبقاء على العيادات ({clinics.length}) والعروض ({holidays.length}) جاهزة للاستخدام.
+                  يحذف السجلات المختارة نهائياً من قاعدة البيانات السحابية (Firebase) ومن ذاكرة الجهاز والكاش المحلي، ولن تُعاد أي بيانات افتراضية على أي جهاز جديد.
                 </p>
               </div>
-              {patients.length === 0 && examinations.length === 0 && (
-                <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold shrink-0">
-                  جاهز للتسليم (0 سجل)
-                </span>
-              )}
+              {patients.length === 0 &&
+                examinations.length === 0 &&
+                customColumnsCount === 0 &&
+                patientSections.length === 0 &&
+                clinics.length === 0 &&
+                holidays.length === 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold shrink-0">
+                    التطبيق فارغ وجاهز للتسليم (0)
+                  </span>
+                )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-700 dark:text-slate-300">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-slate-700 dark:text-slate-300">
               <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  checked={clearCustomColumns}
-                  onChange={(e) => setClearCustomColumns(e.target.checked)}
+                  checked={clearPatients}
+                  onChange={(e) => setClearPatients(e.target.checked)}
                   className="rounded border-red-300 text-red-600 focus:ring-red-500"
                 />
-                <span>حذف الأعمدة المخصصة أيضاً ({customColumnsCount})</span>
+                <span>العملاء/المرضى ({patients.length})</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={clearExaminations}
+                  onChange={(e) => setClearExaminations(e.target.checked)}
+                  className="rounded border-red-300 text-red-600 focus:ring-red-500"
+                />
+                <span>الكشوفات ({examinations.length})</span>
               </label>
               <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
                 <input
@@ -428,28 +452,63 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
                   onChange={(e) => setClearSections(e.target.checked)}
                   className="rounded border-red-300 text-red-600 focus:ring-red-500"
                 />
-                <span>حذف أقسام العملاء أيضاً ({patientSections.length})</span>
+                <span>الأقسام ({patientSections.length})</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={clearCustomColumns}
+                  onChange={(e) => setClearCustomColumns(e.target.checked)}
+                  className="rounded border-red-300 text-red-600 focus:ring-red-500"
+                />
+                <span>الأعمدة المخصصة ({customColumnsCount})</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={clearClinics}
+                  onChange={(e) => setClearClinics(e.target.checked)}
+                  className="rounded border-red-300 text-red-600 focus:ring-red-500"
+                />
+                <span>العيادات ({clinics.length})</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={clearHolidays}
+                  onChange={(e) => setClearHolidays(e.target.checked)}
+                  className="rounded border-red-300 text-red-600 focus:ring-red-500"
+                />
+                <span>العروض والأعياد ({holidays.length})</span>
               </label>
             </div>
 
             {!confirmReset ? (
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  يُنصح بتصدير نسخة JSON قبل التصفير النهائي.
+                  يُنصح بتصدير نسخة JSON قبل الحذف النهائي.
                 </span>
                 <button
                   type="button"
+                  disabled={
+                    !clearPatients &&
+                    !clearExaminations &&
+                    !clearCustomColumns &&
+                    !clearSections &&
+                    !clearClinics &&
+                    !clearHolidays
+                  }
                   onClick={() => setConfirmReset(true)}
-                  className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>تصفير السحابة والجهاز</span>
+                  <span>تصفير شامل من الصفر</span>
                 </button>
               </div>
             ) : (
               <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-red-300 dark:border-red-800 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-red-700 dark:text-red-400 font-extrabold text-[11px]">
-                  تحذير نهائي: سيتم حذف السجلات نهائياً من Firebase ولا يمكن التراجع!
+                  تحذير نهائي: سيتم حذف كافة الأقسام المختارة نهائياً من Firebase ولا يمكن التراجع!
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -459,15 +518,27 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
                       setIsWiping(true);
                       setErrorMsg(null);
                       try {
-                        const result = await onWipeClientsAndExams({
+                        const result = await onWipeAllData({
+                          clearPatients,
+                          clearExaminations,
                           clearCustomColumns,
-                          clearSections
+                          clearSections,
+                          clearClinics,
+                          clearHolidays
                         });
                         setConfirmReset(false);
-                        setClearCustomColumns(false);
-                        setClearSections(false);
+                        const summaryParts = [
+                          result.patientsDeleted > 0 ? `${result.patientsDeleted} عميل/مريض` : '',
+                          result.examinationsDeleted > 0 ? `${result.examinationsDeleted} كشف` : '',
+                          result.sectionsDeleted > 0 ? `${result.sectionsDeleted} قسم` : '',
+                          result.columnsDeleted > 0 ? `${result.columnsDeleted} عمود` : '',
+                          result.clinicsDeleted > 0 ? `${result.clinicsDeleted} عيادة` : '',
+                          result.holidaysDeleted > 0 ? `${result.holidaysDeleted} عرض` : ''
+                        ].filter(Boolean);
                         setSuccessMsg(
-                          `تم التصفير النهائي بنجاح: ${result.patientsDeleted} عميل/مريض، ${result.examinationsDeleted} كشف${result.columnsDeleted > 0 ? `، ${result.columnsDeleted} عمود مخصص` : ''}${result.sectionsDeleted > 0 ? `، ${result.sectionsDeleted} قسم` : ''}.`
+                          summaryParts.length > 0
+                            ? `تم التصفير النهائي بنجاح: ${summaryParts.join('، ')}.`
+                            : 'تم التحقق: قاعدة البيانات السحابية والمحلية فارغة تماماً وجاهزة للتسليم.'
                         );
                         setTimeout(() => setSuccessMsg(null), 6000);
                       } catch {

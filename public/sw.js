@@ -1,5 +1,5 @@
-const CACHE_NAME = 'retaj-medical-v4';
-const ASSETS_TO_CACHE = [
+const CACHE_NAME = 'retaj-medical-v5';
+const STATIC_ICONS_TO_CACHE = [
   './manifest.json',
   './logo.png',
   './favicon.ico',
@@ -13,7 +13,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => Promise.allSettled(ASSETS_TO_CACHE.map((url) => cache.add(url))))
+      .then((cache) => Promise.allSettled(STATIC_ICONS_TO_CACHE.map((url) => cache.add(url))))
       .then(() => self.skipWaiting())
   );
 });
@@ -35,38 +35,41 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  // Only handle same-origin requests; never intercept Firebase, Google Auth, or external APIs
+  // Never intercept cross-origin requests (Firebase, Google Auth, fonts, CDNs)
   if (url.origin !== self.location.origin) return;
-  if (
+
+  // Never cache HTML navigations, JS/CSS bundles, or API/auth paths
+  // so every published update appears immediately on live & mobile apps.
+  const isNavigation =
+    event.request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname.endsWith('.html');
+  const isAppBundle =
+    url.pathname.includes('/assets/') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('/sw.js');
+  const isBackendOrAuth =
     url.pathname.startsWith('/api') ||
     url.pathname.startsWith('/__/') ||
     url.pathname.includes('firestore') ||
-    url.pathname.includes('identitytoolkit')
-  ) {
+    url.pathname.includes('identitytoolkit');
+
+  if (isNavigation || isAppBundle || isBackendOrAuth) {
     return;
   }
 
-  // Always use Network-First for HTML / navigation requests so mobile never gets stuck on stale HTML
-  if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/') {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.ok) {
-            const copy = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return networkResponse;
-        })
-        .catch(() => caches.match(event.request).then((res) => res || caches.match('./index.html')))
-    );
-    return;
-  }
-
-  // Network-First with cache fallback for static assets
+  // Network-First with cache fallback only for static icons and manifest
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
