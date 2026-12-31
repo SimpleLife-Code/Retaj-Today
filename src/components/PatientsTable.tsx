@@ -396,43 +396,41 @@ export const PatientsTable: React.FC<PatientsTableProps> = ({
                   className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 shadow-xs hover:border-sky-300 hover:shadow-md transition-all flex flex-col justify-between gap-3 group"
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-100 dark:border-sky-800 flex items-center justify-center font-black text-sm shrink-0">
-                          {patient.fullName.charAt(0)}
-                        </div>
-                        <div className="min-w-0">
-                          <h4
-                            onClick={() => onSelectPatient(patient.id)}
-                            className="text-sm font-extrabold text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors cursor-pointer truncate"
+                    <div className="flex items-start gap-3">
+                      <div className="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-100 dark:border-sky-800 flex items-center justify-center font-black text-sm shrink-0">
+                        {patient.fullName.charAt(0)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h4
+                          onClick={() => onSelectPatient(patient.id)}
+                          dir="auto"
+                          className="text-sm font-extrabold text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors cursor-pointer break-words leading-snug text-right"
+                        >
+                          {patient.fullName}
+                        </h4>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="text-[10px] font-bold text-slate-400 font-mono">
+                            {patient.fileNumber}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${
+                              patientSection
+                                ? sectionTheme.badge
+                                : 'bg-slate-100 dark:bg-slate-700/70 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-600'
+                            }`}
                           >
-                            {patient.fullName}
-                          </h4>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                            <span className="text-[10px] font-bold text-slate-400 font-mono">
-                              {patient.fileNumber}
-                            </span>
                             <span
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${
-                                patientSection
-                                  ? sectionTheme.badge
-                                  : 'bg-slate-100 dark:bg-slate-700/70 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-600'
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                patientSection ? sectionTheme.dot : 'bg-slate-400'
                               }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                  patientSection ? sectionTheme.dot : 'bg-slate-400'
-                                }`}
-                              />
-                              <span>{patientSection ? patientSection.name : 'غير مصنف'}</span>
-                            </span>
-                          </div>
+                            />
+                            <span>{patientSection ? patientSection.name : 'غير مصنف'}</span>
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
+                            {patient.age > 0 ? `${patient.gender} • ${patient.age} سنة` : patient.gender}
+                          </span>
                         </div>
                       </div>
-
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
-                        {patient.age > 0 ? `${patient.gender} • ${patient.age} سنة` : patient.gender}
-                      </span>
                     </div>
 
                     <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
@@ -515,11 +513,14 @@ export const PatientsTable: React.FC<PatientsTableProps> = ({
                         const val = patient.customFields?.[col.id]?.trim();
                         if (!val) return null;
                         return (
-                          <div key={col.id} className="flex items-center justify-between gap-2">
-                            <span className="text-indigo-600 dark:text-indigo-400 font-semibold truncate">
+                          <div key={col.id} className="flex items-start justify-between gap-2">
+                            <span className="text-indigo-600 dark:text-indigo-400 font-semibold break-words shrink-0 max-w-[46%]">
                               {col.label}:
                             </span>
-                            <span className="font-bold text-slate-700 dark:text-slate-200 truncate max-w-[60%]">
+                            <span
+                              dir="auto"
+                              className="font-bold text-slate-800 dark:text-slate-100 text-left break-words leading-snug min-w-0"
+                            >
                               {val}
                             </span>
                           </div>

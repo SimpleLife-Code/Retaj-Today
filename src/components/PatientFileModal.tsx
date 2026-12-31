@@ -158,7 +158,7 @@ const PatientFileModalContent: React.FC<
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <h3 className="text-base sm:text-2xl font-black">{patient.fullName}</h3>
+                  <h3 dir="auto" className="text-base sm:text-2xl font-black break-words leading-snug">{patient.fullName}</h3>
                   <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black bg-white/20 border border-white/30 text-sky-200">
                     {patient.fileNumber}
                   </span>
@@ -482,9 +482,9 @@ const PatientFileModalContent: React.FC<
                       const val = patient.customFields?.[col.id]?.trim();
                       if (!val) return null;
                       return (
-                        <div key={col.id} className="flex items-center justify-between gap-2 bg-white/80 dark:bg-slate-900/60 px-3 py-2 rounded-xl border border-indigo-100 dark:border-indigo-900">
-                          <span className="font-bold text-indigo-700 dark:text-indigo-300">{col.label}:</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-100">{val}</span>
+                        <div key={col.id} className="flex items-start justify-between gap-2 bg-white/80 dark:bg-slate-900/60 px-3 py-2 rounded-xl border border-indigo-100 dark:border-indigo-900">
+                          <span className="font-bold text-indigo-700 dark:text-indigo-300 break-words shrink-0 max-w-[46%]">{col.label}:</span>
+                          <span dir="auto" className="font-semibold text-slate-800 dark:text-slate-100 text-left break-words leading-snug min-w-0">{val}</span>
                         </div>
                       );
                     })}

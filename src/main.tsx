@@ -3,7 +3,7 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
 
-const ACTIVE_CACHE_NAME = 'retaj-medical-v6';
+const ACTIVE_CACHE_NAME = 'retaj-medical-v7';
 
 // Purge legacy Service Worker caches immediately and ensure live deployments always load fresh code.
 if ('caches' in window) {
