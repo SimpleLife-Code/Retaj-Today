@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retaj-medical-v6';
+const CACHE_NAME = 'retaj-medical-v7';
 const STATIC_ICONS_TO_CACHE = [
   './logo.png',
   './favicon.ico',
